@@ -121,16 +121,22 @@ __kernel void convolve_depth_highlights(
     __global const float *highlights,
     __global const float *signed_radius,
     __global const float *psf,
+    __global const float *depth,
     __global float *near_layer,
     __global float *far_layer,
     const int width,
     const int height,
     const int size,
     const int grid_size,
-    const float max_radius)
+    const float max_radius,
+    const int use_depth_visibility,
+    const float focal_z,
+    const float depth_tolerance)
 {
     const int x = get_global_id(0);
     const int y = get_global_id(1);
+    const size_t pixel = (size_t)y * width + x;
+    const float destination_z = use_depth_visibility ? depth[pixel] : 0.0f;
     const int half_size = size / 2;
     const int count = size * size;
     const int stride = count * grid_size * grid_size;
@@ -156,6 +162,11 @@ __kernel void convolve_depth_highlights(
             const float3 rgb = vload3(source, highlights);
             if (!any(rgb != 0.0f))
                 continue;
+            if (destination_z > focal_z) {
+                const float source_z = depth[source];
+                if (source_z > destination_z && source_z - destination_z > depth_tolerance)
+                    continue;
+            }
             const int lower = (int)radius;
             const int cell = ky * size + kx;
             const float gx = field_coordinate(ix, width, grid_size);
@@ -172,7 +183,23 @@ __kernel void convolve_depth_highlights(
                 far_rgb += contribution;
         }
     }
-    const size_t pixel = (size_t)y * width + x;
     vstore3(near_rgb, pixel, near_layer);
     vstore3(far_rgb, pixel, far_layer);
+}
+
+__kernel void composite_depth_bokeh(
+    __global const float *source,
+    __global const float *highlights,
+    __global const float *signed_radius,
+    __global const float *near_layer,
+    __global const float *far_layer,
+    __global float *output,
+    const float gain)
+{
+    const size_t pixel = get_global_id(0);
+    const float3 original = vload3(pixel, source);
+    const float3 moved = signed_radius[pixel] != 0.0f ?
+        vload3(pixel, highlights) : (float3)(0.0f);
+    const float3 softened = vload3(pixel, near_layer) + vload3(pixel, far_layer);
+    vstore3(original + gain * (softened - moved), pixel, output);
 }

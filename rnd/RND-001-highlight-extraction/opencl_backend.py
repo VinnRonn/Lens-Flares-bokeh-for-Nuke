@@ -6,7 +6,10 @@ from pathlib import Path
 
 import numpy as np
 
-from aperture import MAX_RADIUS, PUPIL_SHIFT, SUBPIXELS, aperture_settings, field_grid_size, prepare_bokeh_depth
+from aperture import (
+    MAX_RADIUS, PUPIL_SHIFT, SUBPIXELS, aperture_settings, depth_composite_controls,
+    field_grid_size, prepare_bokeh_depth,
+)
 from defocus import prepare_defocus
 from highlights import prepare
 
@@ -120,6 +123,7 @@ class OpenCLHighlights:
             self.normalize_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"normalize_psf")
             self.convolve_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights")
             self.depth_bokeh_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_depth_highlights")
+            self.composite_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"composite_depth_bokeh")
             self.defocus_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"circle_of_confusion")
             self.resources = stack.pop_all()
         return self
@@ -152,7 +156,7 @@ class OpenCLHighlights:
             self.kernel, (rgb.size // 3,), P(source), P(mask_buffer or highlights),
             P(highlights), *map(c.c_float, (low, width, gain, *weights)), I(mask_buffer is not None),
         )
-        return highlights
+        return source, highlights
 
     def extract(self, rgb, low=1.0, high=2.0, gain=1.0, *, color_space="ACEScg"):
         prepared = prepare(rgb, low, high, gain, color_space)
@@ -161,7 +165,7 @@ class OpenCLHighlights:
         highlights = np.empty_like(rgb)
         with ExitStack() as buffers:
             mask_buffer = self._buffer(buffers, mask.nbytes, flags=2)
-            highlight_buffer = self._extract_to_device(buffers, prepared, mask_buffer)
+            _, highlight_buffer = self._extract_to_device(buffers, prepared, mask_buffer)
             self._download(mask_buffer, mask)
             self._download(highlight_buffer, highlights)
         return mask, highlights
@@ -171,7 +175,7 @@ class OpenCLHighlights:
         prepared = prepare_defocus(depth, **camera)
         result = np.empty_like(prepared[0])
         with ExitStack() as buffers:
-            radius = self._circle_of_confusion_to_device(buffers, prepared)
+            _, radius = self._circle_of_confusion_to_device(buffers, prepared)
             self._download(radius, result)
         return result
 
@@ -180,7 +184,7 @@ class OpenCLHighlights:
         depth_buffer = self._upload(buffers, depth)
         radius = self._buffer(buffers, depth.nbytes)
         self._dispatch(self.defocus_kernel, (depth.size,), P(depth_buffer), P(radius), *map(c.c_float, settings))
-        return radius
+        return depth_buffer, radius
 
     def _psf_to_device(self, buffers, settings, cat_eye, grid_size, radius_count=1):
         radius, blades, angle, roundness, half = settings
@@ -214,27 +218,63 @@ class OpenCLHighlights:
         grid_size = field_grid_size(cat_eye)
         prepared = prepare(rgb, low, high, gain, color_space)
         rgb = prepared[0]
-        height, width = rgb.shape[:2]
-        guide, depth_settings = prepare_bokeh_depth((height, width), depth=depth, coc=coc,
+        guide, depth_settings = prepare_bokeh_depth(rgb.shape[:2], depth=depth, coc=coc,
                                                     camera=camera, max_radius_px=settings[0])
         near, far = np.empty_like(rgb), np.empty_like(rgb)
         with ExitStack() as buffers:
-            highlights = self._extract_to_device(buffers, prepared)
-            if depth_settings is None:
-                radius = self._upload(buffers, guide)
-            else:
-                radius = self._circle_of_confusion_to_device(buffers, depth_settings)
-            psf, size = self._psf_to_device(buffers, settings, cat_eye, grid_size, settings[-1] + 1)
-            near_buffer = self._buffer(buffers, near.nbytes, flags=2)
-            far_buffer = self._buffer(buffers, far.nbytes, flags=2)
-            self._dispatch(
-                self.depth_bokeh_kernel, (width, height), P(highlights), P(radius), P(psf),
-                P(near_buffer), P(far_buffer), I(width), I(height), I(size),
-                I(grid_size), c.c_float(settings[0]),
+            _, _, _, near_buffer, far_buffer = self._depth_layers_to_device(
+                buffers, prepared, guide, depth_settings, settings, cat_eye, grid_size,
             )
             self._download(near_buffer, near)
             self._download(far_buffer, far)
         return near, far
+
+    def render_depth_composite(self, rgb, depth, *, camera, max_radius_px=MAX_RADIUS,
+                               blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,
+                               low=1.0, high=2.0, gain=1.0, color_space="ACEScg",
+                               depth_tolerance_m=0.0):
+        """Composite visible near/far highlights onto the source and read only the result."""
+        settings = aperture_settings(max_radius_px, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
+        prepared = prepare(rgb, low, high, 1.0, color_space)
+        rgb = prepared[0]
+        guide, depth_settings = prepare_bokeh_depth(rgb.shape[:2], depth=depth, coc=None,
+                                                    camera=camera, max_radius_px=settings[0])
+        gain, tolerance = depth_composite_controls(camera, gain, depth_tolerance_m)
+        result = np.empty_like(rgb)
+        with ExitStack() as buffers:
+            source, highlights, radius, near, far = self._depth_layers_to_device(
+                buffers, prepared, guide, depth_settings, settings, cat_eye, grid_size, tolerance,
+            )
+            output = self._buffer(buffers, rgb.nbytes, flags=2)
+            self._dispatch(
+                self.composite_kernel, (rgb.size // 3,), P(source), P(highlights),
+                P(radius), P(near), P(far), P(output), c.c_float(gain),
+            )
+            self._download(output, result)
+        return result
+
+    def _depth_layers_to_device(self, buffers, prepared, guide, depth_settings,
+                                settings, cat_eye, grid_size, tolerance=None):
+        rgb = prepared[0]
+        height, width = rgb.shape[:2]
+        source, highlights = self._extract_to_device(buffers, prepared)
+        if depth_settings is None:
+            radius = depth_buffer = self._upload(buffers, guide)
+        else:
+            depth_buffer, radius = self._circle_of_confusion_to_device(buffers, depth_settings)
+        psf, size = self._psf_to_device(buffers, settings, cat_eye, grid_size, settings[-1] + 1)
+        near = self._buffer(buffers, rgb.nbytes)
+        far = self._buffer(buffers, rgb.nbytes)
+        use_visibility = tolerance is not None
+        self._dispatch(
+            self.depth_bokeh_kernel, (width, height), P(highlights), P(radius), P(psf),
+            P(depth_buffer), P(near), P(far), I(width), I(height), I(size),
+            I(grid_size), c.c_float(settings[0]), I(use_visibility),
+            c.c_float(depth_settings[1] if use_visibility else 0),
+            c.c_float(tolerance if use_visibility else 0),
+        )
+        return source, highlights, radius, near, far
 
     def render_bokeh(self, rgb, radius, *, blades=0, rotation=0.0, roundness=0.0,
                      cat_eye=0.0, low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
@@ -245,7 +285,7 @@ class OpenCLHighlights:
         height, width = rgb.shape[:2]
         result = np.empty_like(rgb)
         with ExitStack() as buffers:
-            highlights = self._extract_to_device(buffers, prepared)
+            _, highlights = self._extract_to_device(buffers, prepared)
             psf, size = self._psf_to_device(buffers, settings, cat_eye, grid_size)
             output = self._buffer(buffers, result.nbytes, flags=2)
             self._dispatch(

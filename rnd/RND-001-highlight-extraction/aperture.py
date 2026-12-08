@@ -152,12 +152,44 @@ def render_depth_bokeh_cpu(rgb, *, depth=None, coc=None, camera=None,
                            color_space="ACEScg"):
     """Return additive near/far layers using source-centered PSF splatting."""
     settings = aperture_settings(max_radius_px, blades, rotation, roundness)
-    limit, *shape_settings, half = settings
     grid_size = field_grid_size(cat_eye)
     _, highlights = extract_cpu(rgb, low, high, gain, color_space=color_space)
     guide, prepared = prepare_bokeh_depth(highlights.shape[:2], depth=depth, coc=coc,
-                                          camera=camera, max_radius_px=limit)
+                                          camera=camera, max_radius_px=settings[0])
     radius_map = _circle_of_confusion_cpu(prepared) if prepared is not None else guide
+    return _splat_depth_layers(highlights, radius_map, settings, cat_eye, grid_size)
+
+
+def depth_composite_controls(camera, gain, depth_tolerance_m):
+    gain = float(gain)
+    tolerance = float(depth_tolerance_m) / float(camera.get("meters_per_unit", 1.0))
+    maximum = np.finfo(np.float32).max
+    if not 0 <= gain <= maximum or not 0 <= tolerance <= maximum:
+        raise ValueError("Gain and depth tolerance must be finite, nonnegative and fit in float32")
+    return np.float32(gain), np.float32(tolerance)
+
+
+def render_depth_composite_cpu(rgb, depth, *, camera, max_radius_px=MAX_RADIUS,
+                               blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,
+                               low=1.0, high=2.0, gain=1.0, color_space="ACEScg",
+                               depth_tolerance_m=0.0):
+    """Replace out-of-focus highlights with their visible near and far contributions."""
+    settings = aperture_settings(max_radius_px, blades, rotation, roundness)
+    grid_size = field_grid_size(cat_eye)
+    rgb = np.ascontiguousarray(rgb, dtype=np.float32)
+    _, highlights = extract_cpu(rgb, low, high, color_space=color_space)
+    guide, prepared = prepare_bokeh_depth(highlights.shape[:2], depth=depth, coc=None,
+                                          camera=camera, max_radius_px=settings[0])
+    gain, tolerance = depth_composite_controls(camera, gain, depth_tolerance_m)
+    radius_map = _circle_of_confusion_cpu(prepared)
+    near, far = _splat_depth_layers(highlights, radius_map, settings, cat_eye, grid_size,
+                                    visibility=(guide, prepared[1], tolerance))
+    moved = np.where(radius_map[..., None] != 0, highlights, 0)
+    return rgb + gain * ((near + far) - moved)
+
+
+def _splat_depth_layers(highlights, radius_map, settings, cat_eye, grid_size, visibility=None):
+    limit, *shape_settings, half = settings
     bank = [_field_psf_bank((radius, *shape_settings, half), cat_eye, grid_size)
             for radius in range(half + 1)]
     near, far = np.zeros_like(highlights), np.zeros_like(highlights)
@@ -184,6 +216,14 @@ def render_depth_bokeh_cpu(rgb, *, depth=None, coc=None, camera=None,
         y0, y1 = max(0, y - half), min(height, y + half + 1)
         x0, x1 = max(0, x - half), min(width, x + half + 1)
         cropped = psf[y0 - y + half:y1 - y + half, x0 - x + half:x1 - x + half]
+        if visibility is not None:
+            depth, focal_z, tolerance = visibility
+            destination = depth[y0:y1, x0:x1]
+            source_z = depth[y, x]
+            closer = (destination > focal_z) & (destination < source_z)
+            gap = np.zeros_like(destination)
+            np.subtract(source_z, destination, out=gap, where=closer)
+            cropped = np.where(gap > tolerance, 0, cropped)
         target = near if signed < 0 else far
         target[y0:y1, x0:x1] += highlights[y, x] * cropped[..., None]
     return near, far
