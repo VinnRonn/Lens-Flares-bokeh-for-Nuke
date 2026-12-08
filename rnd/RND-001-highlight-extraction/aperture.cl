@@ -3,18 +3,22 @@
 __kernel void rasterize_aperture(
     __global float *psf,
     const int size,
-    const float radius,
+    const float fixed_radius,
     const int blades,
     const float rotation,
     const float roundness,
     const int samples,
     const int grid_size,
-    const float pupil_shift)
+    const float pupil_shift,
+    const int radius_count)
 {
     const int item = get_global_id(0);
     const int count = size * size;
     const int cell = item % count;
-    const int field = item / count;
+    const int profile = item / count;
+    const int fields = grid_size * grid_size;
+    const int field = profile % fields;
+    const float radius = radius_count > 1 ? (float)(profile / fields) : fixed_radius;
     const int half_size = size / 2;
     const int x = cell % size - half_size;
     const int y = cell / size - half_size;
@@ -24,7 +28,7 @@ __kernel void rasterize_aperture(
     if (grid_size > 1) {
         const float spacing = 2.0f / (grid_size - 1);
         const float2 field_point = (float2)(field % grid_size, field / grid_size);
-        pupil = pupil_shift * (field_point * spacing - 1.0f);
+        pupil = (radius * pupil_shift) * (field_point * spacing - 1.0f);
     }
     int coverage = 0;
     for (int sy = 0; sy < samples; ++sy) {
@@ -111,4 +115,64 @@ __kernel void convolve_highlights(
         }
     }
     vstore3(result, (size_t)y * width + x, output);
+}
+
+__kernel void convolve_depth_highlights(
+    __global const float *highlights,
+    __global const float *signed_radius,
+    __global const float *psf,
+    __global float *near_layer,
+    __global float *far_layer,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const float max_radius)
+{
+    const int x = get_global_id(0);
+    const int y = get_global_id(1);
+    const int half_size = size / 2;
+    const int count = size * size;
+    const int stride = count * grid_size * grid_size;
+    float3 near_rgb = (float3)(0.0f);
+    float3 far_rgb = (float3)(0.0f);
+    for (int ky = 0; ky < size; ++ky) {
+        const int iy = y + half_size - ky;
+        if (iy < 0 || iy >= height)
+            continue;
+        const float gy = field_coordinate(iy, height, grid_size);
+        for (int kx = 0; kx < size; ++kx) {
+            const int ix = x + half_size - kx;
+            if (ix < 0 || ix >= width)
+                continue;
+            const size_t source = (size_t)iy * width + ix;
+            const float signed_value = signed_radius[source];
+            if (!isfinite(signed_value) || signed_value == 0.0f)
+                continue;
+            const float radius = fmin(fabs(signed_value), max_radius);
+            const float upper = ceil(radius);
+            if (radius == 0.0f || max(abs(ky - half_size), abs(kx - half_size)) > upper)
+                continue;
+            const float3 rgb = vload3(source, highlights);
+            if (!any(rgb != 0.0f))
+                continue;
+            const int lower = (int)radius;
+            const int cell = ky * size + kx;
+            const float gx = field_coordinate(ix, width, grid_size);
+            const __global float *lo = psf + lower * stride;
+            const __global float *hi = psf + (int)upper * stride;
+            const float a = grid_size == 1 ? lo[cell] :
+                interpolate_weight(lo, cell, count, grid_size, gx, gy);
+            const float b = grid_size == 1 ? hi[cell] :
+                interpolate_weight(hi, cell, count, grid_size, gx, gy);
+            const float3 contribution = rgb * mix(a, b, radius - lower);
+            if (signed_value < 0.0f)
+                near_rgb += contribution;
+            else
+                far_rgb += contribution;
+        }
+    }
+    const size_t pixel = (size_t)y * width + x;
+    vstore3(near_rgb, pixel, near_layer);
+    vstore3(far_rgb, pixel, far_layer);
 }

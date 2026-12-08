@@ -40,7 +40,11 @@ def prepare_defocus(depth, *, focal_length_mm, focus_distance_m, f_stop, sensor_
 
 def circle_of_confusion_cpu(depth, **camera):
     """Return the signed radius in pixels. Negative is near, positive is far."""
-    depth, focal_z, focus_z, scale, limit = prepare_defocus(depth, **camera)
+    return _circle_of_confusion_cpu(prepare_defocus(depth, **camera))
+
+
+def _circle_of_confusion_cpu(prepared):
+    depth, focal_z, focus_z, scale, limit = prepared
     signed_radius = np.zeros_like(depth)
     finite_depth = np.isfinite(depth) & (depth > focal_z)
     z = depth[finite_depth].astype(np.float64)

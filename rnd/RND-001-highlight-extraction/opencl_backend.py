@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aperture import PUPIL_SHIFT, SUBPIXELS, aperture_settings, field_grid_size
+from aperture import MAX_RADIUS, PUPIL_SHIFT, SUBPIXELS, aperture_settings, field_grid_size, prepare_bokeh_depth
 from defocus import prepare_defocus
 from highlights import prepare
 
@@ -119,6 +119,7 @@ class OpenCLHighlights:
             self.raster_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"rasterize_aperture")
             self.normalize_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"normalize_psf")
             self.convolve_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights")
+            self.depth_bokeh_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_depth_highlights")
             self.defocus_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"circle_of_confusion")
             self.resources = stack.pop_all()
         return self
@@ -181,18 +182,18 @@ class OpenCLHighlights:
         self._dispatch(self.defocus_kernel, (depth.size,), P(depth_buffer), P(radius), *map(c.c_float, settings))
         return radius
 
-    def _psf_to_device(self, buffers, settings, cat_eye, grid_size):
+    def _psf_to_device(self, buffers, settings, cat_eye, grid_size, radius_count=1):
         radius, blades, angle, roundness, half = settings
         size = half * 2 + 1
         count = size * size
-        field_count = grid_size * grid_size
-        psf = self._buffer(buffers, count * field_count * c.sizeof(c.c_float))
+        profile_count = grid_size * grid_size * radius_count
+        psf = self._buffer(buffers, count * profile_count * c.sizeof(c.c_float))
         self._dispatch(
-            self.raster_kernel, (count * field_count,), P(psf), I(size), c.c_float(radius),
+            self.raster_kernel, (count * profile_count,), P(psf), I(size), c.c_float(radius),
             I(blades), c.c_float(angle), c.c_float(roundness), I(SUBPIXELS),
-            I(grid_size), c.c_float(-PUPIL_SHIFT * radius * cat_eye),
+            I(grid_size), c.c_float(-PUPIL_SHIFT * cat_eye), I(radius_count),
         )
-        self._dispatch(self.normalize_kernel, (field_count,), P(psf), I(count))
+        self._dispatch(self.normalize_kernel, (profile_count,), P(psf), I(count))
         return psf, size
 
     def geometric_psf(self, radius, *, blades=0, rotation=0.0, roundness=0.0):
@@ -203,6 +204,37 @@ class OpenCLHighlights:
             result = np.empty((size, size), dtype=np.float32)
             self._download(psf, result)
         return result
+
+    def render_depth_bokeh(self, rgb, *, depth=None, coc=None, camera=None,
+                           max_radius_px=MAX_RADIUS, blades=0, rotation=0.0,
+                           roundness=0.0, cat_eye=0.0, low=1.0, high=2.0, gain=1.0,
+                           color_space="ACEScg"):
+        """Return final near/far RGB layers while keeping all intermediate buffers on GPU."""
+        settings = aperture_settings(max_radius_px, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
+        prepared = prepare(rgb, low, high, gain, color_space)
+        rgb = prepared[0]
+        height, width = rgb.shape[:2]
+        guide, depth_settings = prepare_bokeh_depth((height, width), depth=depth, coc=coc,
+                                                    camera=camera, max_radius_px=settings[0])
+        near, far = np.empty_like(rgb), np.empty_like(rgb)
+        with ExitStack() as buffers:
+            highlights = self._extract_to_device(buffers, prepared)
+            if depth_settings is None:
+                radius = self._upload(buffers, guide)
+            else:
+                radius = self._circle_of_confusion_to_device(buffers, depth_settings)
+            psf, size = self._psf_to_device(buffers, settings, cat_eye, grid_size, settings[-1] + 1)
+            near_buffer = self._buffer(buffers, near.nbytes, flags=2)
+            far_buffer = self._buffer(buffers, far.nbytes, flags=2)
+            self._dispatch(
+                self.depth_bokeh_kernel, (width, height), P(highlights), P(radius), P(psf),
+                P(near_buffer), P(far_buffer), I(width), I(height), I(size),
+                I(grid_size), c.c_float(settings[0]),
+            )
+            self._download(near_buffer, near)
+            self._download(far_buffer, far)
+        return near, far
 
     def render_bokeh(self, rgb, radius, *, blades=0, rotation=0.0, roundness=0.0,
                      cat_eye=0.0, low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):

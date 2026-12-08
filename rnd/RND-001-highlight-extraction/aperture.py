@@ -5,6 +5,7 @@ import operator
 
 import numpy as np
 
+from defocus import _circle_of_confusion_cpu, prepare_defocus
 from highlights import extract_cpu
 
 
@@ -92,10 +93,7 @@ def _field_coordinates(length, grid_size):
 
 
 def _render_field_psf(highlights, settings, cat_eye, grid_size):
-    shift = -PUPIL_SHIFT * settings[0] * cat_eye
-    positions = np.linspace(-1, 1, grid_size)
-    bank = np.array([[_rasterize_psf(settings, shift * x, shift * y) for x in positions]
-                     for y in positions])
+    bank = _field_psf_bank(settings, cat_eye, grid_size)
     height, width = highlights.shape[:2]
     ys, fy = _field_coordinates(height, grid_size)
     xs, fx = _field_coordinates(width, grid_size)
@@ -118,3 +116,74 @@ def _render_field_psf(highlights, settings, cat_eye, grid_size):
         weight = top + ty * (bottom - top)
         output[dst_y, dst_x] += highlights[src_y, src_x] * weight[..., None]
     return output
+
+
+def _field_psf_bank(settings, cat_eye, grid_size):
+    if grid_size == 1:
+        return _rasterize_psf(settings, 0.0, 0.0)[None, None]
+    shift = -PUPIL_SHIFT * settings[0] * cat_eye
+    positions = np.linspace(-1, 1, grid_size)
+    return np.array([[_rasterize_psf(settings, shift * x, shift * y) for x in positions]
+                     for y in positions])
+
+
+def prepare_bokeh_depth(image_shape, *, depth, coc, camera, max_radius_px):
+    if (depth is None) == (coc is None):
+        raise ValueError("Provide either linear depth or a signed CoC map")
+    if depth is not None:
+        if camera is None:
+            raise ValueError("Camera settings are required with linear depth")
+        # A cropped map uses the source image width unless the camera supplies the full width.
+        prepared = prepare_defocus(depth, **dict(camera, max_radius_px=max_radius_px))
+        guide = prepared[0]
+    else:
+        if camera is not None:
+            raise ValueError("Camera settings apply only to linear depth")
+        prepared = None
+        guide = np.ascontiguousarray(coc, dtype=np.float32)
+    if guide.shape != image_shape:
+        raise ValueError("Depth or CoC must have the same height and width as RGB")
+    return guide, prepared
+
+
+def render_depth_bokeh_cpu(rgb, *, depth=None, coc=None, camera=None,
+                           max_radius_px=MAX_RADIUS, blades=0, rotation=0.0,
+                           roundness=0.0, cat_eye=0.0, low=1.0, high=2.0, gain=1.0,
+                           color_space="ACEScg"):
+    """Return additive near/far layers using source-centered PSF splatting."""
+    settings = aperture_settings(max_radius_px, blades, rotation, roundness)
+    limit, *shape_settings, half = settings
+    grid_size = field_grid_size(cat_eye)
+    _, highlights = extract_cpu(rgb, low, high, gain, color_space=color_space)
+    guide, prepared = prepare_bokeh_depth(highlights.shape[:2], depth=depth, coc=coc,
+                                          camera=camera, max_radius_px=limit)
+    radius_map = _circle_of_confusion_cpu(prepared) if prepared is not None else guide
+    bank = [_field_psf_bank((radius, *shape_settings, half), cat_eye, grid_size)
+            for radius in range(half + 1)]
+    near, far = np.zeros_like(highlights), np.zeros_like(highlights)
+    height, width = highlights.shape[:2]
+    if grid_size > 1:
+        ys, fy = _field_coordinates(height, grid_size)
+        xs, fx = _field_coordinates(width, grid_size)
+
+    active = (limit > 0) & np.isfinite(radius_map) & (radius_map != 0) & np.any(highlights != 0, axis=-1)
+    for y, x in zip(*np.nonzero(active)):
+        signed = float(radius_map[y, x])
+        radius = min(abs(signed), limit)
+        lower = math.floor(radius)
+        upper = min(lower + 1, half)
+        t = np.float32(radius - lower)
+        profiles = bank[lower] + t * (bank[upper] - bank[lower])
+        if grid_size == 1:
+            psf = profiles[0, 0]
+        else:
+            gy, gx, ty, tx = ys[y], xs[x], fy[y], fx[x]
+            top = profiles[gy, gx] + tx * (profiles[gy, gx + 1] - profiles[gy, gx])
+            bottom = profiles[gy + 1, gx] + tx * (profiles[gy + 1, gx + 1] - profiles[gy + 1, gx])
+            psf = top + ty * (bottom - top)
+        y0, y1 = max(0, y - half), min(height, y + half + 1)
+        x0, x1 = max(0, x - half), min(width, x + half + 1)
+        cropped = psf[y0 - y + half:y1 - y + half, x0 - x + half:x1 - x + half]
+        target = near if signed < 0 else far
+        target[y0:y1, x0:x1] += highlights[y, x] * cropped[..., None]
+    return near, far
