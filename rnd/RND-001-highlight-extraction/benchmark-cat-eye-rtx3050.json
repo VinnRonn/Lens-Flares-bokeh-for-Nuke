@@ -1,0 +1,41 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "color_space": "ACEScg",
+  "repeats": 3,
+  "seed": 42,
+  "parameters": {
+    "low": 1.0,
+    "high": 2.0,
+    "gain": 1.0,
+    "radius": 4,
+    "blades": 5,
+    "rotation": 25,
+    "roundness": 0.25,
+    "cat_eye": 0.8
+  },
+  "results": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "cpu_ms": 3513.005,
+      "opencl_round_trip_ms": 35.944,
+      "speedup": 97.736,
+      "max_rgb_error": 2.86102294921875e-06
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "cpu_ms": 17111.158,
+      "opencl_round_trip_ms": 69.986,
+      "speedup": 244.493,
+      "max_rgb_error": 2.86102294921875e-06
+    }
+  ]
+}

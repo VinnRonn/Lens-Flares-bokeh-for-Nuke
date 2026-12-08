@@ -8,6 +8,13 @@ from highlights import extract_cpu
 from opencl_backend import OpenCLHighlights, OpenCLUnavailable
 
 
+def impulse_response(render, x, y, **optics):
+    image = np.zeros((65, 81, 3), dtype=np.float32)
+    image[y, x] = [16, -1, 4]
+    output = render(image, radius=5, cat_eye=1, **optics)
+    return output[y - 5:y + 6, x - 5:x + 6]
+
+
 class ApertureReferenceTests(unittest.TestCase):
     def test_circle_symmetry_and_polygon_rotation(self):
         circle = geometric_psf(4.5)
@@ -37,10 +44,32 @@ class ApertureReferenceTests(unittest.TestCase):
     def test_zero_radius_and_invalid_settings(self):
         rgb = np.array([[[4, 2, -0.5], [0.1, 0.1, 0.1]]], dtype=np.float32)
         np.testing.assert_array_equal(render_bokeh_cpu(rgb, 0), extract_cpu(rgb)[1])
+        np.testing.assert_array_equal(render_bokeh_cpu(rgb, 0, cat_eye=1), extract_cpu(rgb)[1])
+        with self.assertRaises(ValueError):
+            render_bokeh_cpu(rgb, 3, cat_eye=1.1)
         for bad in (dict(radius=-1), dict(radius=MAX_RADIUS + 1), dict(radius=3, blades=2),
                     dict(radius=3, roundness=1.1), dict(radius=3, rotation=np.inf)):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 geometric_psf(**bad)
+
+    def test_cat_eye_clips_aperture_towards_optical_axis(self):
+        center = impulse_response(render_bokeh_cpu, 40, 32)
+        edge = impulse_response(render_bokeh_cpu, 70, 32)
+        other_edge = impulse_response(render_bokeh_cpu, 10, 32)
+        corner = impulse_response(render_bokeh_cpu, 70, 54)
+        for energy in (center, edge, other_edge, corner):
+            np.testing.assert_allclose(energy.sum(axis=(0, 1), dtype=np.float64), [16, -1, 4], atol=8e-6)
+        np.testing.assert_allclose(center[..., 0] / 16, geometric_psf(5), atol=1e-8)
+        np.testing.assert_allclose(edge[:, ::-1], other_edge, atol=1e-7)
+        x = np.arange(-5, 6)[None, :]
+        y = np.arange(-5, 6)[:, None]
+        self.assertLess(float((edge[..., 0] * x).sum() / 16), -0.8)
+        self.assertLess(float((corner[..., 0] * y).sum() / 16), -0.6)
+
+    def test_cat_eye_is_continuous_across_a_field_grid_boundary(self):
+        responses = [impulse_response(render_bokeh_cpu, x, 32) for x in (59, 60, 61)]
+        for before, after in zip(responses, responses[1:]):
+            self.assertLess(float(np.abs(after[..., 0] - before[..., 0]).sum()) / 16, 0.06)
 
 
 class OpenCLApertureTests(unittest.TestCase):
@@ -72,7 +101,7 @@ class OpenCLApertureTests(unittest.TestCase):
         rgb = np.random.default_rng(42).uniform(-4, 16, (35, 29, 3)).astype(np.float32)
         rgb = rgb[:, ::2]
         controls = dict(radius=4.6, blades=5, rotation=53, roundness=0.45,
-                        low=0.8, high=3.0, gain=1.2)
+                        cat_eye=0.8, low=0.8, high=3.0, gain=1.2)
         with patch.object(self.renderer, "check", wraps=self.renderer.check) as checked:
             result = self.renderer.render_bokeh(rgb, **controls)
         expected = render_bokeh_cpu(rgb, **controls)
@@ -101,6 +130,22 @@ class OpenCLApertureTests(unittest.TestCase):
         result = self.renderer.render_bokeh(rgb, 4)
         self.assertGreater(float(result[..., 0].sum()), 0)
         self.assertLess(float(result[..., 0].sum()), 32)
+
+    def test_cat_eye_matches_impulses_across_field(self):
+        for x, y in ((40, 32), (60, 32), (70, 32), (70, 54), (10, 10)):
+            with self.subTest(x=x, y=y):
+                settings = dict(blades=5, rotation=19, roundness=0.25)
+                expected = impulse_response(render_bokeh_cpu, x, y, **settings)
+                actual = impulse_response(self.renderer.render_bokeh, x, y, **settings)
+                np.testing.assert_allclose(actual, expected, rtol=3e-6, atol=1e-7)
+
+    def test_cat_eye_matches_single_row_and_column(self):
+        for shape in ((1, 9, 3), (9, 1, 3)):
+            with self.subTest(shape=shape):
+                rgb = np.full(shape, 4, dtype=np.float32)
+                expected = render_bokeh_cpu(rgb, 3, cat_eye=1)
+                actual = self.renderer.render_bokeh(rgb, 3, cat_eye=1)
+                np.testing.assert_allclose(actual, expected, rtol=3e-6, atol=1e-7)
 
 
 if __name__ == "__main__":

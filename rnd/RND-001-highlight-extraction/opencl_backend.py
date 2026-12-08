@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from aperture import SUBPIXELS, aperture_settings
+from aperture import PUPIL_SHIFT, SUBPIXELS, aperture_settings, field_grid_size
 from highlights import prepare
 
 
@@ -158,41 +158,44 @@ class OpenCLHighlights:
             self._download(highlight_buffer, highlights)
         return mask, highlights
 
-    def _psf_to_device(self, buffers, settings):
+    def _psf_to_device(self, buffers, settings, cat_eye, grid_size):
         radius, blades, angle, roundness, half = settings
         size = half * 2 + 1
         count = size * size
-        psf = self._buffer(buffers, count * c.sizeof(c.c_float))
+        field_count = grid_size * grid_size
+        psf = self._buffer(buffers, count * field_count * c.sizeof(c.c_float))
         self._dispatch(
-            self.raster_kernel, (count,), P(psf), I(size), c.c_float(radius),
+            self.raster_kernel, (count * field_count,), P(psf), I(size), c.c_float(radius),
             I(blades), c.c_float(angle), c.c_float(roundness), I(SUBPIXELS),
+            I(grid_size), c.c_float(-PUPIL_SHIFT * radius * cat_eye),
         )
-        self._dispatch(self.normalize_kernel, (1,), P(psf), I(count))
+        self._dispatch(self.normalize_kernel, (field_count,), P(psf), I(count))
         return psf, size
 
     def geometric_psf(self, radius, *, blades=0, rotation=0.0, roundness=0.0):
         """Read the PSF for diagnostics. Rendering uses the device buffer directly."""
         settings = aperture_settings(radius, blades, rotation, roundness)
         with ExitStack() as buffers:
-            psf, size = self._psf_to_device(buffers, settings)
+            psf, size = self._psf_to_device(buffers, settings, 0.0, 1)
             result = np.empty((size, size), dtype=np.float32)
             self._download(psf, result)
         return result
 
     def render_bokeh(self, rgb, radius, *, blades=0, rotation=0.0, roundness=0.0,
-                     low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
+                     cat_eye=0.0, low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
         settings = aperture_settings(radius, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
         prepared = prepare(rgb, low, high, gain, color_space)
         rgb = prepared[0]
         height, width = rgb.shape[:2]
         result = np.empty_like(rgb)
         with ExitStack() as buffers:
             highlights = self._extract_to_device(buffers, prepared)
-            psf, size = self._psf_to_device(buffers, settings)
+            psf, size = self._psf_to_device(buffers, settings, cat_eye, grid_size)
             output = self._buffer(buffers, result.nbytes, flags=2)
             self._dispatch(
                 self.convolve_kernel, (width, height), P(highlights), P(psf),
-                P(output), I(width), I(height), I(size),
+                P(output), I(width), I(height), I(size), I(grid_size),
             )
             self._download(output, result)
         return result

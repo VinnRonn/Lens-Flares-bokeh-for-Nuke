@@ -27,12 +27,15 @@ def main():
     parser.add_argument("--repeats", type=int, default=7)
     parser.add_argument("--color-space", choices=LUMINANCE_WEIGHTS, default="ACEScg")
     parser.add_argument("--bokeh", action="store_true", help="Include geometric PSF and direct convolution")
+    parser.add_argument("--cat-eye", type=float, default=0.0, help="Cat-eye strength for --bokeh (0–1)")
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be positive")
+    if not 0 <= args.cat_eye <= 1 or (args.cat_eye and not args.bokeh):
+        parser.error("--cat-eye needs --bokeh and a value between 0 and 1")
 
     rng = np.random.default_rng(42)
-    optics = dict(radius=4, blades=5, rotation=25, roundness=0.25) if args.bokeh else {}
+    optics = dict(radius=4, blades=5, rotation=25, roundness=0.25, cat_eye=args.cat_eye) if args.bokeh else {}
     settings = dict(color_space=args.color_space, **optics)
     with OpenCLHighlights() as renderer:
         cpu_render = partial(render_bokeh_cpu if args.bokeh else extract_cpu, **settings)
