@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 
 from aperture import PUPIL_SHIFT, SUBPIXELS, aperture_settings, field_grid_size
+from defocus import prepare_defocus
 from highlights import prepare
 
 
@@ -100,9 +101,10 @@ class OpenCLHighlights:
             device_ids = (P * 1)(device)
             self.context = self.create(stack, "CreateContext", "Context", None, 1, device_ids, None, None)
             self.queue = self.create(stack, "CreateCommandQueue", "CommandQueue", self.context, device, 0)
-            source = (c.c_char_p * 2)(
+            source = (c.c_char_p * 3)(
                 Path(__file__).with_name("highlights.cl").read_bytes(),
                 Path(__file__).with_name("aperture.cl").read_bytes(),
+                Path(__file__).with_name("defocus.cl").read_bytes(),
             )
             program = self.create(stack, "CreateProgramWithSource", "Program", self.context, len(source), source, None)
             try:
@@ -117,6 +119,7 @@ class OpenCLHighlights:
             self.raster_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"rasterize_aperture")
             self.normalize_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"normalize_psf")
             self.convolve_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights")
+            self.defocus_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"circle_of_confusion")
             self.resources = stack.pop_all()
         return self
 
@@ -129,6 +132,11 @@ class OpenCLHighlights:
     def _download(self, buffer, array):
         self.check("EnqueueReadBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
 
+    def _upload(self, buffers, array):
+        buffer = self._buffer(buffers, array.nbytes, flags=4)
+        self.check("EnqueueWriteBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
+        return buffer
+
     def _dispatch(self, kernel, shape, *args):
         for index, value in enumerate(args):
             self.check("SetKernelArg", kernel, index, c.sizeof(value), c.byref(value))
@@ -137,9 +145,8 @@ class OpenCLHighlights:
 
     def _extract_to_device(self, buffers, prepared, mask_buffer=None):
         rgb, low, width, gain, weights = prepared
-        source = self._buffer(buffers, rgb.nbytes, flags=4)
+        source = self._upload(buffers, rgb)
         highlights = self._buffer(buffers, rgb.nbytes)
-        self.check("EnqueueWriteBuffer", self.queue, source, 1, 0, rgb.nbytes, rgb.ctypes.data, 0, None, None)
         self._dispatch(
             self.kernel, (rgb.size // 3,), P(source), P(mask_buffer or highlights),
             P(highlights), *map(c.c_float, (low, width, gain, *weights)), I(mask_buffer is not None),
@@ -157,6 +164,22 @@ class OpenCLHighlights:
             self._download(mask_buffer, mask)
             self._download(highlight_buffer, highlights)
         return mask, highlights
+
+    def circle_of_confusion(self, depth, **camera):
+        """Return the signed radius map for diagnostics."""
+        prepared = prepare_defocus(depth, **camera)
+        result = np.empty_like(prepared[0])
+        with ExitStack() as buffers:
+            radius = self._circle_of_confusion_to_device(buffers, prepared)
+            self._download(radius, result)
+        return result
+
+    def _circle_of_confusion_to_device(self, buffers, prepared):
+        depth, *settings = prepared
+        depth_buffer = self._upload(buffers, depth)
+        radius = self._buffer(buffers, depth.nbytes)
+        self._dispatch(self.defocus_kernel, (depth.size,), P(depth_buffer), P(radius), *map(c.c_float, settings))
+        return radius
 
     def _psf_to_device(self, buffers, settings, cat_eye, grid_size):
         radius, blades, angle, roundness, half = settings

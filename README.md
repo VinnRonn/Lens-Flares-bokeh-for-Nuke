@@ -2,6 +2,8 @@
 
 Прототип оптического ядра объединяет [выделение HDR-бликов, геометрию диафрагмы и геометрическую PSF с cat-eye](rnd/RND-001-highlight-extraction/README.md). Цепочка выполняется в Standalone, промежуточный кадр остаётся в памяти GPU.
 
+В Standalone также доступен отдельный [расчёт знакового радиуса дефокуса из карты глубины](rnd/RND-001-highlight-extraction/README.md#rnd-005--радиус-дефокуса-по-глубине).
+
 ## Спецификации v1.1
 
 - [Technical Design Specification](docs/OpticalFX_Technical_Design_Specification_v1.1.pdf)
