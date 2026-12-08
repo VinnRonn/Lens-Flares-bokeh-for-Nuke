@@ -117,8 +117,8 @@ class OpenCLHighlights:
     def __exit__(self, *exc):
         self.resources.close()
 
-    def extract(self, rgb, low=1.0, high=2.0, gain=1.0):
-        rgb, low, width, gain = prepare(rgb, low, high, gain)
+    def extract(self, rgb, low=1.0, high=2.0, gain=1.0, *, color_space="ACEScg"):
+        rgb, low, width, gain, weights = prepare(rgb, low, high, gain, color_space)
         mask = np.empty(rgb.shape[:2], dtype=np.float32)
         highlights = np.empty_like(rgb)
         with ExitStack() as buffers:
@@ -127,7 +127,7 @@ class OpenCLHighlights:
                 for flags, array in ((4, rgb), (2, mask), (2, highlights))
             ]
             self.check("EnqueueWriteBuffer", self.queue, source, 1, 0, rgb.nbytes, rgb.ctypes.data, 0, None, None)
-            args = (P(source), P(mask_buffer), P(highlight_buffer), c.c_float(low), c.c_float(width), c.c_float(gain))
+            args = (P(source), P(mask_buffer), P(highlight_buffer), *map(c.c_float, (low, width, gain, *weights)))
             for index, value in enumerate(args):
                 self.check("SetKernelArg", self.kernel, index, c.sizeof(value), c.byref(value))
             count = Z(mask.size)
