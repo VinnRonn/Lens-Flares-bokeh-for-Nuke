@@ -9,13 +9,15 @@ __kernel void extract_highlights(
     const float gain,
     const float red_weight,
     const float green_weight,
-    const float blue_weight)
+    const float blue_weight,
+    const int write_mask)
 {
     const size_t pixel = get_global_id(0);
     const float3 rgb = vload3(pixel, source);
     const float luminance = (rgb.x * red_weight + rgb.y * green_weight) + rgb.z * blue_weight;
     const float t = clamp((luminance - low) / width, 0.0f, 1.0f);
     const float weight = t * t * (3.0f - 2.0f * t);
-    mask[pixel] = weight;
+    if (write_mask)
+        mask[pixel] = weight;
     vstore3(rgb * (weight * gain), pixel, highlights);
 }

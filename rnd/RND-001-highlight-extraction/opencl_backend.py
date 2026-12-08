@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
+from aperture import SUBPIXELS, aperture_settings
 from highlights import prepare
 
 
@@ -99,9 +100,11 @@ class OpenCLHighlights:
             device_ids = (P * 1)(device)
             self.context = self.create(stack, "CreateContext", "Context", None, 1, device_ids, None, None)
             self.queue = self.create(stack, "CreateCommandQueue", "CommandQueue", self.context, device, 0)
-            kernel_path = Path(__file__).with_name("highlights.cl")
-            source = (c.c_char_p * 1)(kernel_path.read_bytes())
-            program = self.create(stack, "CreateProgramWithSource", "Program", self.context, 1, source, None)
+            source = (c.c_char_p * 2)(
+                Path(__file__).with_name("highlights.cl").read_bytes(),
+                Path(__file__).with_name("aperture.cl").read_bytes(),
+            )
+            program = self.create(stack, "CreateProgramWithSource", "Program", self.context, len(source), source, None)
             try:
                 self.check("BuildProgram", program, 1, device_ids, None, None, None)
             except OpenCLError as exc:
@@ -111,27 +114,85 @@ class OpenCLHighlights:
                 self.check("GetProgramBuildInfo", program, device, 0x1183, len(log), log, None)
                 raise OpenCLError(log.value.decode(errors="replace")) from exc
             self.kernel = self.create(stack, "CreateKernel", "Kernel", program, b"extract_highlights")
+            self.raster_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"rasterize_aperture")
+            self.normalize_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"normalize_psf")
+            self.convolve_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights")
             self.resources = stack.pop_all()
         return self
 
     def __exit__(self, *exc):
         self.resources.close()
 
+    def _buffer(self, stack, nbytes, flags=1):
+        return self.create(stack, "CreateBuffer", "MemObject", self.context, flags, nbytes, None)
+
+    def _download(self, buffer, array):
+        self.check("EnqueueReadBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
+
+    def _dispatch(self, kernel, shape, *args):
+        for index, value in enumerate(args):
+            self.check("SetKernelArg", kernel, index, c.sizeof(value), c.byref(value))
+        global_size = (Z * len(shape))(*shape)
+        self.check("EnqueueNDRangeKernel", self.queue, kernel, len(shape), None, global_size, None, 0, None, None)
+
+    def _extract_to_device(self, buffers, prepared, mask_buffer=None):
+        rgb, low, width, gain, weights = prepared
+        source = self._buffer(buffers, rgb.nbytes, flags=4)
+        highlights = self._buffer(buffers, rgb.nbytes)
+        self.check("EnqueueWriteBuffer", self.queue, source, 1, 0, rgb.nbytes, rgb.ctypes.data, 0, None, None)
+        self._dispatch(
+            self.kernel, (rgb.size // 3,), P(source), P(mask_buffer or highlights),
+            P(highlights), *map(c.c_float, (low, width, gain, *weights)), I(mask_buffer is not None),
+        )
+        return highlights
+
     def extract(self, rgb, low=1.0, high=2.0, gain=1.0, *, color_space="ACEScg"):
-        rgb, low, width, gain, weights = prepare(rgb, low, high, gain, color_space)
+        prepared = prepare(rgb, low, high, gain, color_space)
+        rgb = prepared[0]
         mask = np.empty(rgb.shape[:2], dtype=np.float32)
         highlights = np.empty_like(rgb)
         with ExitStack() as buffers:
-            source, mask_buffer, highlight_buffer = [
-                self.create(buffers, "CreateBuffer", "MemObject", self.context, flags, array.nbytes, None)
-                for flags, array in ((4, rgb), (2, mask), (2, highlights))
-            ]
-            self.check("EnqueueWriteBuffer", self.queue, source, 1, 0, rgb.nbytes, rgb.ctypes.data, 0, None, None)
-            args = (P(source), P(mask_buffer), P(highlight_buffer), *map(c.c_float, (low, width, gain, *weights)))
-            for index, value in enumerate(args):
-                self.check("SetKernelArg", self.kernel, index, c.sizeof(value), c.byref(value))
-            count = Z(mask.size)
-            self.check("EnqueueNDRangeKernel", self.queue, self.kernel, 1, None, c.byref(count), None, 0, None, None)
-            for buffer, array in ((mask_buffer, mask), (highlight_buffer, highlights)):
-                self.check("EnqueueReadBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
+            mask_buffer = self._buffer(buffers, mask.nbytes, flags=2)
+            highlight_buffer = self._extract_to_device(buffers, prepared, mask_buffer)
+            self._download(mask_buffer, mask)
+            self._download(highlight_buffer, highlights)
         return mask, highlights
+
+    def _psf_to_device(self, buffers, settings):
+        radius, blades, angle, roundness, half = settings
+        size = half * 2 + 1
+        count = size * size
+        psf = self._buffer(buffers, count * c.sizeof(c.c_float))
+        self._dispatch(
+            self.raster_kernel, (count,), P(psf), I(size), c.c_float(radius),
+            I(blades), c.c_float(angle), c.c_float(roundness), I(SUBPIXELS),
+        )
+        self._dispatch(self.normalize_kernel, (1,), P(psf), I(count))
+        return psf, size
+
+    def geometric_psf(self, radius, *, blades=0, rotation=0.0, roundness=0.0):
+        """Read the PSF for diagnostics. Rendering uses the device buffer directly."""
+        settings = aperture_settings(radius, blades, rotation, roundness)
+        with ExitStack() as buffers:
+            psf, size = self._psf_to_device(buffers, settings)
+            result = np.empty((size, size), dtype=np.float32)
+            self._download(psf, result)
+        return result
+
+    def render_bokeh(self, rgb, radius, *, blades=0, rotation=0.0, roundness=0.0,
+                     low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
+        settings = aperture_settings(radius, blades, rotation, roundness)
+        prepared = prepare(rgb, low, high, gain, color_space)
+        rgb = prepared[0]
+        height, width = rgb.shape[:2]
+        result = np.empty_like(rgb)
+        with ExitStack() as buffers:
+            highlights = self._extract_to_device(buffers, prepared)
+            psf, size = self._psf_to_device(buffers, settings)
+            output = self._buffer(buffers, result.nbytes, flags=2)
+            self._dispatch(
+                self.convolve_kernel, (width, height), P(highlights), P(psf),
+                P(output), I(width), I(height), I(size),
+            )
+            self._download(output, result)
+        return result

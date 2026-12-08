@@ -7,6 +7,7 @@ import time
 
 import numpy as np
 
+from aperture import render_bokeh_cpu
 from highlights import LUMINANCE_WEIGHTS, extract_cpu
 from opencl_backend import OpenCLHighlights
 
@@ -22,30 +23,38 @@ def measure(render, image, repeats):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Measure standalone HDR highlight extraction")
+    parser = argparse.ArgumentParser(description="Measure standalone HDR extraction or geometric bokeh")
     parser.add_argument("--repeats", type=int, default=7)
     parser.add_argument("--color-space", choices=LUMINANCE_WEIGHTS, default="ACEScg")
+    parser.add_argument("--bokeh", action="store_true", help="Include geometric PSF and direct convolution")
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be positive")
 
     rng = np.random.default_rng(42)
+    optics = dict(radius=4, blades=5, rotation=25, roundness=0.25) if args.bokeh else {}
+    settings = dict(color_space=args.color_space, **optics)
     with OpenCLHighlights() as renderer:
+        cpu_render = partial(render_bokeh_cpu if args.bokeh else extract_cpu, **settings)
+        gpu_render = partial(renderer.render_bokeh if args.bokeh else renderer.extract, **settings)
         results = []
         for width, height in ((1920, 1080), (3840, 2160)):
             image = rng.random((height, width, 3), dtype=np.float32)
             image *= 16
             image -= 2
-            cpu_ms, cpu = measure(partial(extract_cpu, color_space=args.color_space), image, args.repeats)
-            gpu_ms, gpu = measure(partial(renderer.extract, color_space=args.color_space), image, args.repeats)
-            results.append({
+            cpu_ms, cpu = measure(cpu_render, image, args.repeats)
+            gpu_ms, gpu = measure(gpu_render, image, args.repeats)
+            result = {
                 "resolution": [width, height],
                 "cpu_ms": round(cpu_ms, 3),
                 "opencl_round_trip_ms": round(gpu_ms, 3),
                 "speedup": round(cpu_ms / gpu_ms, 3),
-                "max_mask_error": float(np.max(np.abs(cpu[0] - gpu[0]))),
-                "max_rgb_error": float(np.max(np.abs(cpu[1] - gpu[1]))),
-            })
+            }
+            if not args.bokeh:
+                result["max_mask_error"] = float(np.max(np.abs(cpu[0] - gpu[0])))
+                cpu, gpu = cpu[1], gpu[1]
+            result["max_rgb_error"] = float(np.max(np.abs(cpu - gpu)))
+            results.append(result)
     print(json.dumps({
         "device": renderer.device_name,
         "driver": renderer.driver_version,
@@ -54,7 +63,7 @@ def main():
         "color_space": args.color_space,
         "repeats": args.repeats,
         "seed": 42,
-        "parameters": {"low": 1.0, "high": 2.0, "gain": 1.0},
+        "parameters": {"low": 1.0, "high": 2.0, "gain": 1.0, **optics},
         "results": results,
     }, indent=2))
 

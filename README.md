@@ -1,6 +1,6 @@
 # OpticalFX
 
-Первый рабочий прототип оптического ядра — [RND-001: HDR Highlight Extraction](rnd/RND-001-highlight-extraction/README.md). Он выполняется вне NukeX.
+Прототип оптического ядра объединяет [выделение HDR-бликов, геометрию диафрагмы и геометрическую PSF](rnd/RND-001-highlight-extraction/README.md). Цепочка выполняется в Standalone, промежуточный кадр остаётся в памяти GPU.
 
 ## Спецификации v1.1
 
