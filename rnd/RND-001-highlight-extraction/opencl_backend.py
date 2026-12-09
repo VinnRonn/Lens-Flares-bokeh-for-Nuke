@@ -142,6 +142,7 @@ class OpenCLHighlights:
             self.region_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights_region")
             self.depth_bokeh_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_depth_highlights")
             self.composite_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"composite_depth_bokeh")
+            self.depth_region_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"composite_depth_region")
             self.defocus_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"circle_of_confusion")
             self.ghost_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"render_ghosts")
             self.diffraction_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"render_diffraction")
@@ -161,7 +162,7 @@ class OpenCLHighlights:
         self.resources.close()
 
     def clear_bokeh_cache(self):
-        """Release the single cached fixed-radius PSF bank."""
+        """Release the single cached PSF bank."""
         if self._bokeh_psf_cache is not None:
             self._bokeh_psf_cache["resources"].close()
             self._bokeh_psf_cache = None
@@ -175,16 +176,16 @@ class OpenCLHighlights:
             "misses": self._bokeh_cache_misses,
         }
 
-    def _cached_bokeh_psf(self, settings, cat_eye, grid_size):
-        key = (settings, float(cat_eye), grid_size)
+    def _cached_bokeh_psf(self, settings, cat_eye, grid_size, radius_count=1):
+        key = (settings, float(cat_eye), grid_size, radius_count)
         if self._bokeh_psf_cache is not None and self._bokeh_psf_cache["key"] == key:
             self._bokeh_cache_hits += 1
             cache = self._bokeh_psf_cache
             return cache["psf"], cache["size"]
         with ExitStack() as resources:
-            psf, size = self._psf_to_device(resources, settings, cat_eye, grid_size)
+            psf, size = self._psf_to_device(resources, settings, cat_eye, grid_size, radius_count)
             new_cache = dict(key=key, psf=psf, size=size,
-                             bytes=size * size * grid_size * grid_size * c.sizeof(c.c_float),
+                             bytes=size * size * grid_size * grid_size * radius_count * c.sizeof(c.c_float),
                              resources=resources.pop_all())
         self.clear_bokeh_cache()
         self._bokeh_psf_cache = new_cache
@@ -354,10 +355,13 @@ class OpenCLHighlights:
             self._download(output, result)
         return result
 
-    def _circle_of_confusion_to_device(self, buffers, prepared):
+    def _circle_of_confusion_to_device(self, buffers, prepared, depth_buffer=None, radius_buffer=None):
         depth, *settings = prepared
-        depth_buffer = self._upload(buffers, depth)
-        radius = self._buffer(buffers, depth.nbytes)
+        if depth_buffer is None:
+            depth_buffer = self._upload(buffers, depth)
+        else:
+            self._write(depth_buffer, depth)
+        radius = self._buffer(buffers, depth.nbytes) if radius_buffer is None else radius_buffer
         self._dispatch(self.defocus_kernel, (depth.size,), P(depth_buffer), P(radius), *map(c.c_float, settings))
         return depth_buffer, radius
 
@@ -450,6 +454,68 @@ class OpenCLHighlights:
             c.c_float(tolerance if use_visibility else 0),
         )
         return source, highlights, radius, near, far
+
+    def render_depth_composite_streamed(
+        self, rgb, depth, *, camera, tile_shape=(256, 256), roi=None, abort=None,
+        max_radius_px=MAX_RADIUS, blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,
+        low=1.0, high=2.0, gain=1.0, color_space="ACEScg", depth_tolerance_m=0.0,
+    ):
+        """Stream RGB/Z halo tiles and composite visible depth bokeh on the device."""
+        settings = aperture_settings(max_radius_px, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
+        prepared = prepare(rgb, low, high, 1.0, color_space)
+        rgb = prepared[0]
+        height, width = rgb.shape[:2]
+        guide, depth_settings = prepare_bokeh_depth(
+            (height, width), depth=depth, coc=None, camera=camera, max_radius_px=settings[0],
+        )
+        gain, tolerance = depth_composite_controls(camera, gain, depth_tolerance_m)
+        tile_height, tile_width, bounds = prepare_tiles((height, width), tile_shape, roi)
+        x0, y0, x1, y1 = bounds
+        if abort is not None and not callable(abort):
+            raise ValueError("Expected an abort callback or None")
+        if abort is not None and abort():
+            raise RenderAborted("Depth render cancelled before upload")
+        result = np.empty((y1 - y0, x1 - x0, 3), dtype=np.float32)
+        if not result.size:
+            return result
+        max_height, max_width = min(tile_height, y1 - y0), min(tile_width, x1 - x0)
+        halo = settings[-1]
+        scalar_bytes = c.sizeof(c.c_float)
+        input_bytes = min(height, max_height + 2 * halo) * min(width, max_width + 2 * halo) * scalar_bytes
+        with ExitStack() as buffers:
+            source = self._buffer(buffers, input_bytes * 3, flags=4)
+            highlights = self._buffer(buffers, input_bytes * 3)
+            depth_buffer = self._buffer(buffers, input_bytes, flags=4)
+            radius = self._buffer(buffers, input_bytes)
+            output = self._buffer(buffers, max_height * max_width * 3 * scalar_bytes, flags=2)
+            psf, size = self._cached_bokeh_psf(settings, cat_eye, grid_size, halo + 1)
+            for destination, region in iter_tile_regions((height, width), tile_shape, bounds, halo):
+                if abort is not None and abort():
+                    raise RenderAborted("Depth render cancelled between streamed tiles")
+                dx0, dy0, dx1, dy1 = destination
+                sx0, sy0, sx1, sy1 = region
+                tile = np.ascontiguousarray(rgb[sy0:sy1, sx0:sx1])
+                tile_depth = np.ascontiguousarray(guide[sy0:sy1, sx0:sx1])
+                self._extract_to_device(
+                    buffers, (tile, *prepared[1:]), source_buffer=source, highlight_buffer=highlights,
+                )
+                self._circle_of_confusion_to_device(
+                    buffers, (tile_depth, *depth_settings[1:]), depth_buffer=depth_buffer, radius_buffer=radius,
+                )
+                self._dispatch(
+                    self.depth_region_kernel, (dx1 - dx0, dy1 - dy0),
+                    P(source), P(highlights), P(radius), P(psf), P(depth_buffer), P(output),
+                    *map(I, (sx1 - sx0, sy1 - sy0, size, grid_size)),
+                    *map(c.c_float, (settings[0], depth_settings[1], tolerance, gain)),
+                    *map(I, (sx0, sy0, width, height, dx0, dy0)),
+                )
+                tile_result = np.empty((dy1 - dy0, dx1 - dx0, 3), dtype=np.float32)
+                self._download(output, tile_result)
+                result[dy0 - y0:dy1 - y0, dx0 - x0:dx1 - x0] = tile_result
+            if abort is not None and abort():
+                raise RenderAborted("Depth render cancelled before returning the frame")
+        return result
 
     def render_bokeh_streamed(self, rgb, radius, *, tile_shape=(256, 256), roi=None, abort=None,
                               blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,

@@ -2,7 +2,7 @@
 
 import operator
 
-from aperture import render_bokeh_cpu
+from aperture import render_bokeh_cpu, render_depth_composite_cpu
 from distortion import prepare_image
 
 
@@ -25,6 +25,13 @@ def render_bokeh_region_cpu(rgb, radius, *, roi=None, **controls):
     rgb = prepare_image(rgb)
     _, _, (x0, y0, x1, y1) = prepare_tiles(rgb.shape[:2], (1, 1), roi)
     return render_bokeh_cpu(rgb, radius, **controls)[y0:y1, x0:x1].copy()
+
+
+def render_depth_composite_region_cpu(rgb, depth, *, roi=None, **controls):
+    """Reference a depth-composited ROI using the complete RGB/Z scene."""
+    rgb = prepare_image(rgb)
+    _, _, (x0, y0, x1, y1) = prepare_tiles(rgb.shape[:2], (1, 1), roi)
+    return render_depth_composite_cpu(rgb, depth, **controls)[y0:y1, x0:x1].copy()
 
 
 def iter_tile_regions(shape, tile_shape, roi, halo):

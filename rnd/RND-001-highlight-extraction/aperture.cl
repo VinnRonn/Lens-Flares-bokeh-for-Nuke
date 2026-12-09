@@ -179,13 +179,13 @@ __kernel void convolve_highlights_region(
     vstore3(rgb, (size_t)y * get_global_size(0) + x, output);
 }
 
-__kernel void convolve_depth_highlights(
+static void convolve_depth_pixel(
     __global const float *highlights,
     __global const float *signed_radius,
     __global const float *psf,
     __global const float *depth,
-    __global float *near_layer,
-    __global float *far_layer,
+    float3 *near_result,
+    float3 *far_result,
     const int width,
     const int height,
     const int size,
@@ -193,10 +193,14 @@ __kernel void convolve_depth_highlights(
     const float max_radius,
     const int use_depth_visibility,
     const float focal_z,
-    const float depth_tolerance)
+    const float depth_tolerance,
+    const int x,
+    const int y,
+    const int origin_x,
+    const int origin_y,
+    const int frame_width,
+    const int frame_height)
 {
-    const int x = get_global_id(0);
-    const int y = get_global_id(1);
     const size_t pixel = (size_t)y * width + x;
     const float destination_z = use_depth_visibility ? depth[pixel] : 0.0f;
     const int half_size = size / 2;
@@ -208,7 +212,7 @@ __kernel void convolve_depth_highlights(
         const int iy = y + half_size - ky;
         if (iy < 0 || iy >= height)
             continue;
-        const float gy = field_coordinate(iy, height, grid_size);
+        const float gy = field_coordinate(iy + origin_y, frame_height, grid_size);
         for (int kx = 0; kx < size; ++kx) {
             const int ix = x + half_size - kx;
             if (ix < 0 || ix >= width)
@@ -231,7 +235,7 @@ __kernel void convolve_depth_highlights(
             }
             const int lower = (int)radius;
             const int cell = ky * size + kx;
-            const float gx = field_coordinate(ix, width, grid_size);
+            const float gx = field_coordinate(ix + origin_x, frame_width, grid_size);
             const __global float *lo = psf + lower * stride;
             const __global float *hi = psf + (int)upper * stride;
             const float a = grid_size == 1 ? lo[cell] :
@@ -245,8 +249,80 @@ __kernel void convolve_depth_highlights(
                 far_rgb += contribution;
         }
     }
+    *near_result = near_rgb;
+    *far_result = far_rgb;
+}
+
+__kernel void convolve_depth_highlights(
+    __global const float *highlights,
+    __global const float *signed_radius,
+    __global const float *psf,
+    __global const float *depth,
+    __global float *near_layer,
+    __global float *far_layer,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const float max_radius,
+    const int use_depth_visibility,
+    const float focal_z,
+    const float depth_tolerance)
+{
+    const int x = get_global_id(0);
+    const int y = get_global_id(1);
+    float3 near_rgb, far_rgb;
+    convolve_depth_pixel(
+        highlights, signed_radius, psf, depth, &near_rgb, &far_rgb,
+        width, height, size, grid_size, max_radius, use_depth_visibility, focal_z,
+        depth_tolerance, x, y, 0, 0, width, height);
+    const size_t pixel = (size_t)y * width + x;
     vstore3(near_rgb, pixel, near_layer);
     vstore3(far_rgb, pixel, far_layer);
+}
+
+static float3 composite_bokeh_pixel(
+    const float3 original, const float3 highlights, const float radius,
+    const float3 near_rgb, const float3 far_rgb, const float gain)
+{
+    const float3 moved = radius != 0.0f ? highlights : (float3)(0.0f);
+    const float3 softened = near_rgb + far_rgb;
+    return original + gain * (softened - moved);
+}
+
+__kernel void composite_depth_region(
+    __global const float *source,
+    __global const float *highlights,
+    __global const float *signed_radius,
+    __global const float *psf,
+    __global const float *depth,
+    __global float *output,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const float max_radius,
+    const float focal_z,
+    const float depth_tolerance,
+    const float gain,
+    const int origin_x,
+    const int origin_y,
+    const int frame_width,
+    const int frame_height,
+    const int output_x,
+    const int output_y)
+{
+    const int x = output_x + get_global_id(0) - origin_x;
+    const int y = output_y + get_global_id(1) - origin_y;
+    float3 near_rgb, far_rgb;
+    convolve_depth_pixel(
+        highlights, signed_radius, psf, depth, &near_rgb, &far_rgb,
+        width, height, size, grid_size, max_radius, 1, focal_z,
+        depth_tolerance, x, y, origin_x, origin_y, frame_width, frame_height);
+    const size_t pixel = (size_t)y * width + x;
+    const float3 rgb = composite_bokeh_pixel(
+        vload3(pixel, source), vload3(pixel, highlights), signed_radius[pixel], near_rgb, far_rgb, gain);
+    vstore3(rgb, get_global_id(1) * get_global_size(0) + get_global_id(0), output);
 }
 
 __kernel void composite_depth_bokeh(
@@ -259,9 +335,7 @@ __kernel void composite_depth_bokeh(
     const float gain)
 {
     const size_t pixel = get_global_id(0);
-    const float3 original = vload3(pixel, source);
-    const float3 moved = signed_radius[pixel] != 0.0f ?
-        vload3(pixel, highlights) : (float3)(0.0f);
-    const float3 softened = vload3(pixel, near_layer) + vload3(pixel, far_layer);
-    vstore3(original + gain * (softened - moved), pixel, output);
+    vstore3(composite_bokeh_pixel(
+        vload3(pixel, source), vload3(pixel, highlights), signed_radius[pixel],
+        vload3(pixel, near_layer), vload3(pixel, far_layer), gain), pixel, output);
 }

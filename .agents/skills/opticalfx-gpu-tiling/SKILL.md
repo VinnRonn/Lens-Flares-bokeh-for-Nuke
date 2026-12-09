@@ -7,6 +7,8 @@ description: Extend OpticalFX tiled GPU rendering, output ROI, PSF cache lifetim
 
 Read AGENTS.md and the RND-014 prototype README section. Current entry points are `render_bokeh_tiled`, `render_bokeh_streamed` in `opencl_backend.py` and the reference in `tiling.py`.
 
+Depth compositing uses `render_depth_composite_streamed`. It uploads matching RGB/Z halo rectangles and reads the composited RGB tile.
+
 ## Coordinates and source support
 
 Keep the distinction between full-frame source coordinates, output ROI coordinates and tile-local work-item coordinates explicit. The ROI convention is `(x0, y0, x1, y1)` with exclusive upper bounds.
@@ -15,11 +17,13 @@ Cat-eye weights depend on the full-frame source position. Preserve source contri
 
 Streamed extraction must use the crop dimensions for memory addressing and the original frame dimensions for field interpolation. Reuse device input, highlight and output buffers across tiles. Only the valid output tile is read back. Include exact per-tile transfer sizes and allocation bounds in tests.
 
+Prepare camera/CoC scalars from the complete depth map once. Reuse them for every crop, including the original frame-width scale and depth unit conversion. Depth visibility needs destination Z and all contributing source Z values within the halo. Compare a foreground boundary and a source outside the requested ROI.
+
 Reuse shared pixel evaluation when full-frame and tiled paths implement the same optics. Compare the tiled result with the full frame and its ROI crop. Include fractional radius, thin images, partial edge tiles and a source outside the requested ROI.
 
 ## Cache ownership
 
-The current fixed-radius PSF cache has one entry per renderer context. Its key contains normalized aperture settings, cat-eye and field-grid size. Input pixels, thresholds, ROI and tile dimensions affect other work.
+The PSF cache has one entry per renderer context. Its key contains normalized aperture settings, cat-eye, field-grid size and radius-profile count. Fixed-radius rendering uses one profile per field point. Depth rendering uses ceil(max_radius) + 1 profiles per field point, interpolated by absolute CoC. Input pixels, thresholds, camera settings, ROI and tile dimensions affect other work.
 
 Build replacement resources before releasing a valid cache entry. Own device buffers with an ExitStack and release them when replacing the entry, explicitly clearing the cache or closing the renderer. Report cache bytes and hit/miss counts. Keep logical allocation estimates distinct from measured driver VRAM usage.
 

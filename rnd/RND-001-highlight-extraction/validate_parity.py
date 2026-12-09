@@ -20,7 +20,7 @@ from flare import Diffraction, Ghost, Streak, render_diffraction_cpu, render_gho
 from highlights import extract_cpu
 from opencl_backend import OpenCLHighlights, OpenCLUnavailable
 from spectral import render_spectral_cpu
-from tiling import iter_tile_regions, render_bokeh_region_cpu
+from tiling import iter_tile_regions, render_bokeh_region_cpu, render_depth_composite_region_cpu
 
 
 SEED = 42
@@ -110,14 +110,20 @@ def scene_cases(renderer, shape, rng):
     psf = dict(radius=3.5, blades=5, rotation=19, roundness=0.25)
     roi = (width // 3, height // 3, width, height)
     stream_plans = []
+    depth_stream_plans = []
     for region in (None, roi):
         transfers = []
+        depth_transfers = []
         for destination, source_region in iter_tile_regions(shape, (7, 11), region, 4):
             dx0, dy0, dx1, dy1 = destination
             sx0, sy0, sx1, sy1 = source_region
             transfers.extend([("EnqueueWriteBuffer", (sx1 - sx0) * (sy1 - sy0) * 12),
                               ("EnqueueReadBuffer", (dx1 - dx0) * (dy1 - dy0) * 12)])
+            depth_transfers.extend([("EnqueueWriteBuffer", (sx1 - sx0) * (sy1 - sy0) * 12),
+                                    ("EnqueueWriteBuffer", (sx1 - sx0) * (sy1 - sy0) * 4),
+                                    ("EnqueueReadBuffer", (dx1 - dx0) * (dy1 - dy0) * 12)])
         stream_plans.append(tuple(transfers))
+        depth_stream_plans.append(tuple(depth_transfers))
     return [
         ParityCase("highlights_acescg", partial(extract_cpu, rgb),
                    partial(renderer.extract, rgb), (rgb.nbytes,)),
@@ -151,6 +157,14 @@ def scene_cases(renderer, shape, rng):
         ParityCase("depth_composite", partial(render_depth_composite_cpu, rgb, depth, camera=CAMERA, **depth_optics),
                    partial(renderer.render_depth_composite, rgb, depth, camera=CAMERA, **depth_optics),
                    (rgb.nbytes, depth.nbytes)),
+        ParityCase("streamed_depth_composite",
+                   partial(render_depth_composite_cpu, rgb, depth, camera=CAMERA, **depth_optics),
+                   partial(renderer.render_depth_composite_streamed, rgb, depth, camera=CAMERA,
+                           tile_shape=(7, 11), **depth_optics), (), transfer_plan=depth_stream_plans[0]),
+        ParityCase("streamed_depth_composite_roi",
+                   partial(render_depth_composite_region_cpu, rgb, depth, roi=roi, camera=CAMERA, **depth_optics),
+                   partial(renderer.render_depth_composite_streamed, rgb, depth, camera=CAMERA, roi=roi,
+                           tile_shape=(7, 11), **depth_optics), (), transfer_plan=depth_stream_plans[1]),
         ParityCase("offscreen_ghosts", partial(render_ghosts_cpu, shape, source, color, GHOSTS),
                    partial(renderer.render_ghosts, shape, source, color, GHOSTS), (len(GHOSTS) * 6 * 4,)),
         ParityCase("ghosts_then_distort", partial(render_ghosts_cpu, shape, source, color, GHOSTS,
