@@ -1,0 +1,134 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "seed": 42,
+  "color_space": "ACEScg",
+  "repeats": 3,
+  "parameters": {
+    "radius": 4,
+    "blades": 5,
+    "rotation": 19,
+    "roundness": 0.25,
+    "cat_eye": 0.8
+  },
+  "tile_shape": [
+    256,
+    256
+  ],
+  "timing_scope": "allocation, halo packing, per-tile upload, extraction, convolution, readback and host assembly",
+  "memory_scope": "live clCreateBuffer image allocations, excludes cached PSF and driver overhead",
+  "results": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "full_frame_ms": 19.937,
+      "full_image_buffers_bytes": 74649600,
+      "streamed": [
+        {
+          "roi": null,
+          "round_trip_ms": 41.068,
+          "image_buffer_allocations_bytes": [
+            836352,
+            836352,
+            786432
+          ],
+          "live_image_buffer_bytes": 2459136,
+          "total_upload_bytes": 26367744,
+          "total_readback_bytes": 24883200,
+          "tile_count": 40,
+          "max_rgb_error_vs_full": 0.0,
+          "psf_cache": {
+            "entries": 1,
+            "bytes": 8100,
+            "hits": 4,
+            "misses": 1
+          }
+        },
+        {
+          "roi": [
+            480,
+            270,
+            1440,
+            810
+          ],
+          "round_trip_ms": 11.338,
+          "image_buffer_allocations_bytes": [
+            836352,
+            836352,
+            786432
+          ],
+          "live_image_buffer_bytes": 2459136,
+          "total_upload_bytes": 6713856,
+          "total_readback_bytes": 6220800,
+          "tile_count": 12,
+          "max_rgb_error_vs_full": 0.0,
+          "psf_cache": {
+            "entries": 1,
+            "bytes": 8100,
+            "hits": 9,
+            "misses": 1
+          }
+        }
+      ]
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "full_frame_ms": 66.537,
+      "full_image_buffers_bytes": 298598400,
+      "streamed": [
+        {
+          "roi": null,
+          "round_trip_ms": 163.15,
+          "image_buffer_allocations_bytes": [
+            836352,
+            836352,
+            786432
+          ],
+          "live_image_buffer_bytes": 2459136,
+          "total_upload_bytes": 105470976,
+          "total_readback_bytes": 99532800,
+          "tile_count": 135,
+          "max_rgb_error_vs_full": 0.0,
+          "psf_cache": {
+            "entries": 1,
+            "bytes": 8100,
+            "hits": 14,
+            "misses": 1
+          }
+        },
+        {
+          "roi": [
+            960,
+            540,
+            2880,
+            1620
+          ],
+          "round_trip_ms": 38.699,
+          "image_buffer_allocations_bytes": [
+            836352,
+            836352,
+            786432
+          ],
+          "live_image_buffer_bytes": 2459136,
+          "total_upload_bytes": 26664960,
+          "total_readback_bytes": 24883200,
+          "tile_count": 40,
+          "max_rgb_error_vs_full": 0.0,
+          "psf_cache": {
+            "entries": 1,
+            "bytes": 8100,
+            "hits": 19,
+            "misses": 1
+          }
+        }
+      ]
+    }
+  ]
+}

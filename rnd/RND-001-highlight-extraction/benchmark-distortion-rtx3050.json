@@ -1,0 +1,59 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "repeats": 3,
+  "color_space": "ACEScg",
+  "model": {
+    "k1": 0.28,
+    "k2": 0.06,
+    "k3": 0.015,
+    "p1": -0.018,
+    "p2": 0.013,
+    "anamorphic": 1.3,
+    "center_xy": null
+  },
+  "results": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "direction": "distort",
+      "cpu_ms": 871.057,
+      "opencl_round_trip_ms": 18.028,
+      "max_rgb_error": 0.0008423328399658203
+    },
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "direction": "undistort",
+      "cpu_ms": 606.206,
+      "opencl_round_trip_ms": 32.209,
+      "max_rgb_error": 0.0
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "direction": "distort",
+      "cpu_ms": 4234.963,
+      "opencl_round_trip_ms": 61.753,
+      "max_rgb_error": 0.00252687931060791
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "direction": "undistort",
+      "cpu_ms": 2486.36,
+      "opencl_round_trip_ms": 68.2,
+      "max_rgb_error": 0.0
+    }
+  ]
+}

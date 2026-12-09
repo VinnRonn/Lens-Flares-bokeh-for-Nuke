@@ -1,0 +1,136 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "color_space": "ACEScg",
+  "repeats": 3,
+  "results": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "source_xy": [
+        1285.73,
+        399.23
+      ],
+      "source_rgb": [
+        24,
+        16,
+        8
+      ],
+      "diffraction": {
+        "blades": 5,
+        "rotation": 11,
+        "length_px": 259.2,
+        "width_px": 6.48,
+        "intensity": 0.4,
+        "falloff": 2.0,
+        "tint": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "streak": {
+        "rotation": -8,
+        "length_px": 453.59999999999997,
+        "width_px": 3.24,
+        "intensity": 0.18,
+        "falloff": 1.5,
+        "tint": [
+          0.2,
+          0.5,
+          1.0
+        ]
+      },
+      "cpu_ms": 149.512,
+      "opencl_round_trip_ms": 13.288,
+      "max_rgb_error": 1.9073486328125e-06
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "source_xy": [
+        2572.13,
+        798.83
+      ],
+      "source_rgb": [
+        24,
+        16,
+        8
+      ],
+      "diffraction": {
+        "blades": 5,
+        "rotation": 11,
+        "length_px": 518.4,
+        "width_px": 12.96,
+        "intensity": 0.4,
+        "falloff": 2.0,
+        "tint": [
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "streak": {
+        "rotation": -8,
+        "length_px": 907.1999999999999,
+        "width_px": 6.48,
+        "intensity": 0.18,
+        "falloff": 1.5,
+        "tint": [
+          0.2,
+          0.5,
+          1.0
+        ]
+      },
+      "cpu_ms": 474.598,
+      "opencl_round_trip_ms": 40.081,
+      "max_rgb_error": 1.9073486328125e-06
+    }
+  ],
+  "wave_comparison": {
+    "fft_size": 1024,
+    "aperture_radius_px": 16,
+    "aperture_rotation_deg": 11,
+    "annulus_frequency_bins": [
+      70,
+      230
+    ],
+    "angular_half_width_deg": 2.5,
+    "results": [
+      {
+        "blades": 4,
+        "geometric_ray_count": 4,
+        "wave_mean_near_normals": 0.004633028991520405,
+        "wave_mean_near_bisectors": 0.0002392463939031586,
+        "wave_normal_to_bisector_ratio": 19.365095138549805
+      },
+      {
+        "blades": 5,
+        "geometric_ray_count": 10,
+        "wave_mean_near_normals": 0.0012402854626998305,
+        "wave_mean_near_bisectors": 0.00046394640230573714,
+        "wave_normal_to_bisector_ratio": 2.673337936401367
+      },
+      {
+        "blades": 6,
+        "geometric_ray_count": 6,
+        "wave_mean_near_normals": 0.0014253902481868863,
+        "wave_mean_near_bisectors": 0.0002668765955604613,
+        "wave_normal_to_bisector_ratio": 5.34100866317749
+      },
+      {
+        "blades": 7,
+        "geometric_ray_count": 14,
+        "wave_mean_near_normals": 0.0007041199132800102,
+        "wave_mean_near_bisectors": 0.0005444007110781968,
+        "wave_normal_to_bisector_ratio": 1.29338538646698
+      }
+    ]
+  }
+}

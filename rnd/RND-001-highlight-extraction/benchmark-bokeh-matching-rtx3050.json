@@ -1,0 +1,109 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "seed": 42,
+  "noise_sigma": 0.0005,
+  "source_rgb": [
+    24,
+    -2,
+    8
+  ],
+  "calibration_positions": [
+    [
+      32,
+      24
+    ],
+    [
+      12,
+      10
+    ],
+    [
+      53,
+      37
+    ]
+  ],
+  "holdout_positions": [
+    [
+      51,
+      11
+    ],
+    [
+      14,
+      37
+    ]
+  ],
+  "radius_bounds": [
+    3,
+    6
+  ],
+  "cat_eye_bounds": [
+    0,
+    1
+  ],
+  "truth": {
+    "shape": [
+      49,
+      65
+    ],
+    "radius": 4.7,
+    "cat_eye": 0.74,
+    "gain": 1.25,
+    "blades": 5,
+    "rotation": 19,
+    "roundness": 0.25,
+    "low": 1.0,
+    "high": 2.0,
+    "color_space": "ACEScg"
+  },
+  "initial": {
+    "shape": [
+      49,
+      65
+    ],
+    "radius": 5.5,
+    "cat_eye": 0.35,
+    "gain": 1,
+    "blades": 5,
+    "rotation": 19,
+    "roundness": 0.25,
+    "low": 1.0,
+    "high": 2.0,
+    "color_space": "ACEScg"
+  },
+  "fitted": {
+    "shape": [
+      49,
+      65
+    ],
+    "radius": 4.69921875,
+    "cat_eye": 0.73828125,
+    "gain": 1.2500571623986445,
+    "blades": 5,
+    "rotation": 19,
+    "roundness": 0.25,
+    "low": 1.0,
+    "high": 2.0,
+    "color_space": "ACEScg"
+  },
+  "fit_ms": 9360.824,
+  "fit": {
+    "rmse": 0.000509198773606919,
+    "relative_rmse": 0.01160746858068513,
+    "initial_relative_rmse": 0.4639477377472341,
+    "evaluations": 162,
+    "refinements": 5,
+    "final_grid_step": [
+      0.01171875,
+      0.00390625
+    ],
+    "cat_eye_endpoint_relative_change": 0.40500980615615845,
+    "parameters_at_bound": false,
+    "reference_count": 3
+  },
+  "holdout_relative_rmse": 0.00174813368357718,
+  "holdout_max_rgb_error": 0.009781062602996826,
+  "gpu_max_error_vs_cpu": 1.7881393432617188e-07,
+  "profile_file": "profile-synthetic-bokeh.json"
+}

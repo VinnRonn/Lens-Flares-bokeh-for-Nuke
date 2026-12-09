@@ -1,0 +1,133 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "color_space": "ACEScg",
+  "shape": [
+    65,
+    97
+  ],
+  "seed": 42,
+  "noise_sigma": 0.002,
+  "source_rgb": [
+    24,
+    16,
+    8
+  ],
+  "calibration_source_positions": [
+    [
+      102,
+      12
+    ],
+    [
+      -8,
+      53
+    ],
+    [
+      78,
+      -15
+    ]
+  ],
+  "holdout_source_position": [
+    105,
+    50
+  ],
+  "factor_bounds": [
+    -1.2,
+    1.2
+  ],
+  "radius_bounds": [
+    2,
+    14
+  ],
+  "truth": [
+    {
+      "position_factor": -0.7,
+      "radius_px": 8.5,
+      "tint": [
+        0.25,
+        0.6,
+        1
+      ],
+      "intensity": 0.4
+    },
+    {
+      "position_factor": -0.34,
+      "radius_px": 6,
+      "tint": [
+        1,
+        0.3,
+        0.2
+      ],
+      "intensity": 0.25
+    },
+    {
+      "position_factor": 0.42,
+      "radius_px": 9.5,
+      "tint": [
+        0.25,
+        1,
+        0.4
+      ],
+      "intensity": 0.2
+    }
+  ],
+  "initial": [
+    {
+      "position_factor": -0.63,
+      "radius_px": 9.5,
+      "tint": [
+        0.25,
+        0.6,
+        1
+      ],
+      "intensity": 0.4
+    },
+    {
+      "position_factor": -0.39,
+      "radius_px": 5,
+      "tint": [
+        1,
+        0.3,
+        0.2
+      ],
+      "intensity": 0.25
+    },
+    {
+      "position_factor": 0.47,
+      "radius_px": 8.5,
+      "tint": [
+        0.25,
+        1,
+        0.4
+      ],
+      "intensity": 0.2
+    }
+  ],
+  "fit_ms": 2026.628,
+  "fit": {
+    "rmse": 0.002002835177270229,
+    "relative_rmse": 0.005329780416559501,
+    "initial_relative_rmse": 0.6916281037748937,
+    "converged": true,
+    "sweeps": 39,
+    "evaluations": 470,
+    "geometry_step": [
+      9.1552734375e-06,
+      4.57763671875e-05
+    ],
+    "gain_design_rank_rgb": [
+      3,
+      3,
+      3
+    ],
+    "ghost_count": 3,
+    "reference_count": 3,
+    "parameters_at_bound": false
+  },
+  "holdout_relative_rmse": 0.00011230539530515671,
+  "holdout_max_rgb_error": 0.0008401870727539062,
+  "gpu_max_error_vs_cpu": 9.5367431640625e-07,
+  "profile_file": "profile-synthetic-ghosts.json"
+}

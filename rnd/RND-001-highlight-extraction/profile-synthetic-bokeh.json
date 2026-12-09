@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "model": "fixed_radius_bokeh",
+  "shape": [
+    49,
+    65
+  ],
+  "radius": 4.69921875,
+  "cat_eye": 0.73828125,
+  "gain": 1.2500571623986445,
+  "blades": 5,
+  "rotation": 19,
+  "roundness": 0.25,
+  "low": 1.0,
+  "high": 2.0,
+  "color_space": "ACEScg"
+}

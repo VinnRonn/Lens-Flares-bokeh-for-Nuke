@@ -1,0 +1,3272 @@
+{
+  "status": "passed",
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.11",
+  "numpy": "2.3.5",
+  "seed": 42,
+  "color_space": "ACEScg unless specified by case",
+  "case_count": 108,
+  "source_sha256": {
+    "aperture.cl": "458d1240f79c39807b5f18fdf440f2a5f7ce9ce55603e8e5e536d872fa6a64a5",
+    "aperture.py": "e7b4de3e8676f63f97f56bb74def3a5995bac1b67c8716a5ebc9e047cce55333",
+    "benchmark.py": "3c9085220fcead1baa5d1caf9900d8f745755a8f820f4a275bc91ef7c0205c51",
+    "benchmark_bokeh_matching.py": "b7a11a5f29334113182acdd34333d6dd0d80900eaafa1a589231719751aefce2",
+    "benchmark_chromatic.py": "55f4399e62c80d9b58da6289d20c4da8d0cab5e93413f983ca3e32c902ab7dd2",
+    "benchmark_diffraction.py": "a7199806926eff360c168b090cf8f7e88af1c7df0d622bb034e54991ae93abc4",
+    "benchmark_distortion.py": "5352f80782ed46156ff7158ff115d47e438e9a98c913572df7d0b4a563d74000",
+    "benchmark_profile_matching.py": "663bbdd3bceed5dfd074d44037986b837d87664724c64926cbf56435404f40a6",
+    "benchmark_spatial_psf.py": "d7c9e879df250df62ea7525b3fd58db8fd7d209ad5fbf28628e6561ca960cb96",
+    "benchmark_spectral.py": "bc561881d0adf72173d1044f54f49a632762e24a34bd438dc35f0cb227f78495",
+    "benchmark_streaming.py": "ccbe8fea3bf0b7d880fcf8ab82a7270b99631c48d8f6b69a1b3e265af8f1d446",
+    "benchmark_tiling.py": "72a7fb551a2ff876be9eb815f065571fef576427e885195a2104ab960b93e638",
+    "bokeh_matching.py": "d87f0d4da677a6675d320c2039c6eac85ff979ca0cc840a93aa6f09c7e559faa",
+    "chromatic.cl": "faa249c13fa7ab9f2148c09f3ed94e8a67725fa42cb8e033f5d063c495126d01",
+    "chromatic.py": "a89593a61b4970d4934e61877d4fe69c93c6d5b10d269aefc97c5fc98913da00",
+    "defocus.cl": "41f08cb8986161a3b2b856b7a903193a398c215844e79d2bd2cf1139b0b140c4",
+    "defocus.py": "d746323773a2c13a1d1671704c504dbf56c4dffaa1b3196bcaac491f559c736f",
+    "distortion.cl": "94c3e6253f18a8882b1ec5c2a73be93423160e82e7eccf450957177c1468fe10",
+    "distortion.py": "c39997a458058b008f78ab805d4b7b399f5c0c509281101511fa3be332a51b68",
+    "flare.cl": "81dc9c9433c5dbe3beabc5abeb485fc56058261711782506ff55f2d0a5cc9280",
+    "flare.py": "106076fa55f9483e6ca94301853bbed58939a168a387b97306fa6ef86fd59b71",
+    "highlights.cl": "3fd7484e4cd3dbf5954d2abf5f93155de7947c746bdb2ae55fd8dc2e15d3e223",
+    "highlights.py": "6699864c2d1b98e405a652e805e161af61cfdc33e1c85413058d4cce6f66208c",
+    "opencl_backend.py": "41f948e5cc3872afd033c51538cdf8c7e6299b28955e00e587cda7b486f190f2",
+    "profile_matching.py": "8b1078de21b2e44e4f63f128f1c27023b0c5dc21955bf550b6cde58302b80a7a",
+    "spectral.cl": "b3ea0229e9421fd21d2d7d8142acbb65ceb295d5149eeae55eaeced5b7b848e3",
+    "spectral.py": "f2a6e8930c9e58466bb908be4e3f638c8c5f45ec9f1ef394ea8d8cea9053c5cf",
+    "test_aperture.py": "bf65803a025e14e5a13a32faf4e0ae707e1777344005cf78eeee52eee449cc53",
+    "test_bokeh_matching.py": "6fb24a8f806d554327c6f7a6d4db19846c5cfac02f33fc9cc77a382fd5ece9aa",
+    "test_chromatic.py": "f5d8e3dc1ae0a7fe9d2248fff41670f3d1b8b37f795b3d7941bc758a59b62e26",
+    "test_defocus.py": "43fd2451b5ce0768724741999d6643d32016ce76fb81114148fa2ef70ff280b5",
+    "test_depth_bokeh.py": "2f4658ebd6b2d464d689ad0097158d20c345c9a8e44b61c9f3b745f634e92d4e",
+    "test_depth_composite.py": "a58364987228d01f79cff88974b6471d8bf2809c0e0cdcb74d853c0b6abae86f",
+    "test_diffraction.py": "ee90fbfdc728f1792c8f2f2a6fcb5e8f4891ea4415bb749917977f7bed499159",
+    "test_distortion.py": "9c84f3d949d68f5e53d0706173ab49782f0cacef7faaf060926bd4b0b615b9bc",
+    "test_flare.py": "539f90457e09f76034ee51d8267e7f86096e2f1201141cc13ce360e67ef15f10",
+    "test_highlights.py": "fb5eff12066d2607243f7a30cff0fd10cb29ef7dfe43eb8b2efdd95062df3852",
+    "test_parity_validation.py": "3a5cf69c6b965cef8a0cca22d115cf3a66c7bb32c08e06e0a14d78bff26d454e",
+    "test_profile_matching.py": "12acd7eb79dd1da300a259c13ea1401aa4ed5f1cf9236f5cd2ea9fe6248149cd",
+    "test_spectral.py": "fd6b522afbd56a7174876947afce40406d6fb6b7597bce3f648ace44b6c6de6c",
+    "test_tiling.py": "b1800906bef126625932a9bda131b4cfcb7acbdd252373206c2871d8faf2f2fc",
+    "tiling.py": "b30d0fd58415660040bbef6395a173ea82a3cc5a46d67c9945656b5544bf1a25",
+    "validate_parity.py": "a2892dc86c180ae2138497f1a2e3b21b78e862e4e3dab9447040f1653779f00b"
+  },
+  "matrix": [
+    {
+      "shape": [
+        1,
+        17
+      ],
+      "cases": [
+        {
+          "name": "highlights_acescg",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            68,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "highlights_rec709",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            68,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "aperture",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [],
+          "downloads_bytes": [
+            324
+          ],
+          "outputs": [
+            {
+              "shape": [
+                9,
+                9
+              ],
+              "max_absolute_error": 1.862645149230957e-09,
+              "rmse": 4.4508553974344016e-10
+            }
+          ]
+        },
+        {
+          "name": "cat_eye_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.0077918196726195e-08
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.0077918196726195e-08
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            144
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                12,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.960464477539063e-08
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            180,
+            120
+          ],
+          "downloads_bytes": [
+            132,
+            72
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.0077918196726195e-08
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192,
+            60
+          ],
+          "downloads_bytes": [
+            132,
+            12
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                12,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.960464477539063e-08
+            }
+          ]
+        },
+        {
+          "name": "zero_radius_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "signed_coc",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            68
+          ],
+          "downloads_bytes": [
+            68
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17
+              ],
+              "max_absolute_error": 4.76837158203125e-07,
+              "rmse": 1.923278942094477e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 7.416597132032964e-08
+            },
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 1.710741058497039e-07
+            }
+          ]
+        },
+        {
+          "name": "external_coc_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 7.411226437396662e-08
+            },
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 2.4230521679689946e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_composite",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 2.3384594551224855e-07
+            }
+          ]
+        },
+        {
+          "name": "offscreen_ghosts",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 1.7881393432617188e-07,
+              "rmse": 3.1833168605353806e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_then_distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 3.951805037829763e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_in_distorted_space",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 1.0728836059570312e-06,
+              "rmse": 1.6309510337306586e-07
+            }
+          ]
+        },
+        {
+          "name": "diffraction_streak",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 3.1198840176016543e-07
+            }
+          ]
+        },
+        {
+          "name": "distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "undistort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "stmap",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            136
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "chromatic",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "spectral",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            340
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                1,
+                17,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "shape": [
+        17,
+        1
+      ],
+      "cases": [
+        {
+          "name": "highlights_acescg",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            68,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "highlights_rec709",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            68,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "aperture",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [],
+          "downloads_bytes": [
+            324
+          ],
+          "outputs": [
+            {
+              "shape": [
+                9,
+                9
+              ],
+              "max_absolute_error": 1.862645149230957e-09,
+              "rmse": 4.4508553974344016e-10
+            }
+          ]
+        },
+        {
+          "name": "cat_eye_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            144
+          ],
+          "outputs": [
+            {
+              "shape": [
+                12,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            132,
+            168,
+            84
+          ],
+          "downloads_bytes": [
+            84,
+            84,
+            36
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            180,
+            108
+          ],
+          "downloads_bytes": [
+            84,
+            60
+          ],
+          "outputs": [
+            {
+              "shape": [
+                12,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "zero_radius_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "signed_coc",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            68
+          ],
+          "downloads_bytes": [
+            68
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1
+              ],
+              "max_absolute_error": 4.76837158203125e-07,
+              "rmse": 1.6608966494065187e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 5.960464477539063e-08,
+              "rmse": 1.797973364308127e-08
+            },
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 4.76837158203125e-07,
+              "rmse": 1.852361254847218e-07
+            }
+          ]
+        },
+        {
+          "name": "external_coc_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204,
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 3.4252498683455124e-07
+            },
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 3.113132495190365e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_composite",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            68
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 4.023584049939333e-07
+            }
+          ]
+        },
+        {
+          "name": "offscreen_ghosts",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 4.76837158203125e-07,
+              "rmse": 8.478163319558106e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_then_distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 4.76837158203125e-07,
+              "rmse": 6.677055759563492e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_in_distorted_space",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "diffraction_streak",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 1.6099163996536258e-07
+            }
+          ]
+        },
+        {
+          "name": "distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "undistort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "stmap",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204,
+            136
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "chromatic",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            204
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "spectral",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            340
+          ],
+          "downloads_bytes": [
+            204
+          ],
+          "outputs": [
+            {
+              "shape": [
+                17,
+                1,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "shape": [
+        33,
+        49
+      ],
+      "cases": [
+        {
+          "name": "highlights_acescg",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            6468,
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "highlights_rec709",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            6468,
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "aperture",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [],
+          "downloads_bytes": [
+            324
+          ],
+          "outputs": [
+            {
+              "shape": [
+                9,
+                9
+              ],
+              "max_absolute_error": 1.862645149230957e-09,
+              "rmse": 4.4508553974344016e-10
+            }
+          ]
+        },
+        {
+          "name": "cat_eye_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.0941221803246e-07
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.0941221803246e-07
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            8712
+          ],
+          "outputs": [
+            {
+              "shape": [
+                22,
+                33,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.7026491064910745e-07
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            1980,
+            2508,
+            2508,
+            2508,
+            1188,
+            2700,
+            3420,
+            3420,
+            3420,
+            1620,
+            2700,
+            3420,
+            3420,
+            3420,
+            1620,
+            2700,
+            3420,
+            3420,
+            3420,
+            1620,
+            1620,
+            2052,
+            2052,
+            2052,
+            972
+          ],
+          "downloads_bytes": [
+            924,
+            924,
+            924,
+            924,
+            420,
+            924,
+            924,
+            924,
+            924,
+            420,
+            924,
+            924,
+            924,
+            924,
+            420,
+            924,
+            924,
+            924,
+            924,
+            420,
+            660,
+            660,
+            660,
+            660,
+            300
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.0941221803246e-07
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            3420,
+            3420,
+            2700,
+            3420,
+            3420,
+            2700,
+            2736,
+            2736,
+            2160,
+            1140,
+            1140,
+            900
+          ],
+          "downloads_bytes": [
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            132,
+            132,
+            132
+          ],
+          "outputs": [
+            {
+              "shape": [
+                22,
+                33,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.7026491064910745e-07
+            }
+          ]
+        },
+        {
+          "name": "zero_radius_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "signed_coc",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            6468
+          ],
+          "downloads_bytes": [
+            6468
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 2.388762596574894e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404,
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 5.7220458984375e-06,
+              "rmse": 3.4833207166821163e-07
+            },
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 7.62939453125e-06,
+              "rmse": 9.775229321892796e-07
+            }
+          ]
+        },
+        {
+          "name": "external_coc_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404,
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 5.7220458984375e-06,
+              "rmse": 6.200846083079223e-07
+            },
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 5.7220458984375e-06,
+              "rmse": 6.00838360065656e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_composite",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 7.62939453125e-06,
+              "rmse": 6.347037070968192e-07
+            }
+          ]
+        },
+        {
+          "name": "offscreen_ghosts",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 7.2656366727972e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_then_distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 6.679437532154828e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_in_distorted_space",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 3.814697265625e-06,
+              "rmse": 1.5107343512400497e-07
+            }
+          ]
+        },
+        {
+          "name": "diffraction_streak",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.430511474609375e-06,
+              "rmse": 6.376097992851069e-08
+            }
+          ]
+        },
+        {
+          "name": "distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 7.343292236328125e-05,
+              "rmse": 1.8938074751567457e-06
+            }
+          ]
+        },
+        {
+          "name": "undistort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "stmap",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            12936
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "chromatic",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 1.5894571940104166e-07
+            }
+          ]
+        },
+        {
+          "name": "spectral",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            32340
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-07,
+              "rmse": 9.033697254793728e-08
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "shape": [
+        65,
+        97
+      ],
+      "cases": [
+        {
+          "name": "highlights_acescg",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            25220,
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "highlights_rec709",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            25220,
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            },
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "aperture",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [],
+          "downloads_bytes": [
+            324
+          ],
+          "outputs": [
+            {
+              "shape": [
+                9,
+                9
+              ],
+              "max_absolute_error": 1.862645149230957e-09,
+              "rmse": 4.4508553974344016e-10
+            }
+          ]
+        },
+        {
+          "name": "cat_eye_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.528880229465866e-07
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.528880229465866e-07
+            }
+          ]
+        },
+        {
+          "name": "tiled_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            34320
+          ],
+          "outputs": [
+            {
+              "shape": [
+                44,
+                65,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 5.085646172177827e-07
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            1980,
+            2508,
+            2508,
+            2508,
+            2508,
+            2508,
+            2508,
+            2508,
+            1716,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2700,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2340,
+            2340,
+            2964,
+            2964,
+            2964,
+            2964,
+            2964,
+            2964,
+            2964,
+            2028,
+            1080,
+            1368,
+            1368,
+            1368,
+            1368,
+            1368,
+            1368,
+            1368,
+            936
+          ],
+          "downloads_bytes": [
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            924,
+            756,
+            264,
+            264,
+            264,
+            264,
+            264,
+            264,
+            264,
+            264,
+            216
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.528880229465866e-07
+            }
+          ]
+        },
+        {
+          "name": "streamed_bokeh_roi",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2520,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2520,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2520,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2520,
+            3420,
+            3420,
+            3420,
+            3420,
+            3420,
+            2520,
+            2964,
+            2964,
+            2964,
+            2964,
+            2964,
+            2184,
+            1368,
+            1368,
+            1368,
+            1368,
+            1368,
+            1008
+          ],
+          "downloads_bytes": [
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            924,
+            924,
+            924,
+            924,
+            924,
+            840,
+            264,
+            264,
+            264,
+            264,
+            264,
+            240
+          ],
+          "outputs": [
+            {
+              "shape": [
+                44,
+                65,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 5.085646172177827e-07
+            }
+          ]
+        },
+        {
+          "name": "zero_radius_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "signed_coc",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            25220
+          ],
+          "downloads_bytes": [
+            25220
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 2.497144251336295e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660,
+            25220
+          ],
+          "downloads_bytes": [
+            75660,
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 3.814697265625e-06,
+              "rmse": 3.5619884525236136e-07
+            },
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 9.5367431640625e-06,
+              "rmse": 1.0229563311029874e-06
+            }
+          ]
+        },
+        {
+          "name": "external_coc_bokeh",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660,
+            25220
+          ],
+          "downloads_bytes": [
+            75660,
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 7.62939453125e-06,
+              "rmse": 6.356898686851901e-07
+            },
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 7.62939453125e-06,
+              "rmse": 6.855069356661628e-07
+            }
+          ]
+        },
+        {
+          "name": "depth_composite",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660,
+            25220
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 3.814697265625e-06,
+              "rmse": 6.357781499932207e-07
+            }
+          ]
+        },
+        {
+          "name": "offscreen_ghosts",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 4.170892869138318e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_then_distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.86102294921875e-06,
+              "rmse": 5.035770499693893e-08
+            }
+          ]
+        },
+        {
+          "name": "ghosts_in_distorted_space",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            48
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 3.814697265625e-06,
+              "rmse": 5.9380085596919745e-08
+            }
+          ]
+        },
+        {
+          "name": "diffraction_streak",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-06,
+              "rmse": 3.88747484817699e-08
+            }
+          ]
+        },
+        {
+          "name": "distort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.00018596649169921875,
+              "rmse": 4.7204371753101e-06
+            }
+          ]
+        },
+        {
+          "name": "undistort",
+          "status": "passed",
+          "rtol": 2e-05,
+          "atol": 0.0002,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "stmap",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660,
+            50440
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ]
+        },
+        {
+          "name": "chromatic",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            75660
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 1.6214042601251672e-07
+            }
+          ]
+        },
+        {
+          "name": "spectral",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            126100
+          ],
+          "downloads_bytes": [
+            75660
+          ],
+          "outputs": [
+            {
+              "shape": [
+                65,
+                97,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 1.323757529224896e-07
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "stress": [
+    {
+      "name": "hdr_1e10",
+      "status": "passed",
+      "rtol": 4e-06,
+      "atol": 5e-06,
+      "deterministic": true,
+      "uploads_bytes": [
+        19404
+      ],
+      "downloads_bytes": [
+        6468,
+        19404
+      ],
+      "outputs": [
+        {
+          "shape": [
+            33,
+            49
+          ],
+          "max_absolute_error": 0.0,
+          "rmse": 0.0
+        },
+        {
+          "shape": [
+            33,
+            49,
+            3
+          ],
+          "max_absolute_error": 0.0,
+          "rmse": 0.0
+        }
+      ]
+    },
+    {
+      "name": "maximum_radius",
+      "status": "passed",
+      "rtol": 4e-06,
+      "atol": 5e-06,
+      "deterministic": true,
+      "uploads_bytes": [
+        19404
+      ],
+      "downloads_bytes": [
+        19404
+      ],
+      "outputs": [
+        {
+          "shape": [
+            33,
+            49,
+            3
+          ],
+          "max_absolute_error": 1.0,
+          "rmse": 0.05827009998480134
+        }
+      ]
+    }
+  ],
+  "temporal": [
+    {
+      "name": "source_x_px",
+      "frames": [
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 9.781654620480299e-08
+            }
+          ],
+          "parameter": 48.5
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 9.57354390116361e-08
+            }
+          ],
+          "parameter": 48.625,
+          "cpu_frame_delta_l1": 52.16082021785303,
+          "gpu_frame_delta_l1": 52.160829849744296,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 1.0013338538390589e-07
+            }
+          ],
+          "parameter": 48.75,
+          "cpu_frame_delta_l1": 51.12336638099225,
+          "gpu_frame_delta_l1": 51.123346835295706,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 9.09228490306994e-08
+            }
+          ],
+          "parameter": 48.875,
+          "cpu_frame_delta_l1": 52.04097938286907,
+          "gpu_frame_delta_l1": 52.040966245729344,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 8.111796014457734e-08
+            }
+          ],
+          "parameter": 49.0,
+          "cpu_frame_delta_l1": 51.31914208724907,
+          "gpu_frame_delta_l1": 51.31915742098187,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-06,
+              "rmse": 9.739718885863807e-08
+            }
+          ],
+          "parameter": 49.125,
+          "cpu_frame_delta_l1": 50.6820420617476,
+          "gpu_frame_delta_l1": 50.682031123559895,
+          "max_frame_delta_error": 2.384185791015625e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.430511474609375e-06,
+              "rmse": 8.839371964564797e-08
+            }
+          ],
+          "parameter": 49.25,
+          "cpu_frame_delta_l1": 49.13014310845405,
+          "gpu_frame_delta_l1": 49.13015249312557,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 8.291955185967464e-08
+            }
+          ],
+          "parameter": 49.375,
+          "cpu_frame_delta_l1": 47.24111611526966,
+          "gpu_frame_delta_l1": 47.2411122465363,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "moving_offscreen_source",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            192
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 8.706480408197414e-08
+            }
+          ],
+          "parameter": 49.5,
+          "cpu_frame_delta_l1": 46.701921931497395,
+          "gpu_frame_delta_l1": 46.70192033161183,
+          "max_frame_delta_error": 1.9073486328125e-06
+        }
+      ]
+    },
+    {
+      "name": "focus_distance_m",
+      "frames": [
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 2.384185791015625e-07,
+              "rmse": 5.017481965582623e-09
+            }
+          ],
+          "parameter": 2.8
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.1920928955078125e-07,
+              "rmse": 1.1031719912454512e-08
+            }
+          ],
+          "parameter": 2.8499999999999996,
+          "cpu_frame_delta_l1": 8.193474262952805,
+          "gpu_frame_delta_l1": 8.193464107811451,
+          "max_frame_delta_error": 3.5762786865234375e-07
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.1920928955078125e-07,
+              "rmse": 3.1552524023230455e-09
+            }
+          ],
+          "parameter": 2.9,
+          "cpu_frame_delta_l1": 7.9060127809643745,
+          "gpu_frame_delta_l1": 7.906022995710373,
+          "max_frame_delta_error": 2.384185791015625e-07
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 5.960464477539063e-08,
+              "rmse": 2.3727775855690784e-09
+            }
+          ],
+          "parameter": 2.95,
+          "cpu_frame_delta_l1": 7.633366174995899,
+          "gpu_frame_delta_l1": 7.633365772664547,
+          "max_frame_delta_error": 5.960464477539063e-08
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 0.0,
+              "rmse": 0.0
+            }
+          ],
+          "parameter": 3.0,
+          "cpu_frame_delta_l1": 7.374599829316139,
+          "gpu_frame_delta_l1": 7.374599486589432,
+          "max_frame_delta_error": 5.960464477539063e-08
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 2.8325048208873957e-08
+            }
+          ],
+          "parameter": 3.05,
+          "cpu_frame_delta_l1": 7.386958070099354,
+          "gpu_frame_delta_l1": 7.386960871517658,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 5.960464477539063e-08,
+              "rmse": 3.4909954570045702e-09
+            }
+          ],
+          "parameter": 3.1,
+          "cpu_frame_delta_l1": 7.439423717558384,
+          "gpu_frame_delta_l1": 7.4394201785326,
+          "max_frame_delta_error": 1.9073486328125e-06
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.1920928955078125e-07,
+              "rmse": 4.1236698218153294e-09
+            }
+          ],
+          "parameter": 3.1500000000000004,
+          "cpu_frame_delta_l1": 7.199476644396782,
+          "gpu_frame_delta_l1": 7.199477829039097,
+          "max_frame_delta_error": 1.1920928955078125e-07
+        },
+        {
+          "name": "focus_sweep",
+          "status": "passed",
+          "rtol": 4e-06,
+          "atol": 5e-06,
+          "deterministic": true,
+          "uploads_bytes": [
+            19404,
+            6468
+          ],
+          "downloads_bytes": [
+            19404
+          ],
+          "outputs": [
+            {
+              "shape": [
+                33,
+                49,
+                3
+              ],
+              "max_absolute_error": 1.9073486328125e-06,
+              "rmse": 2.878052879534284e-08
+            }
+          ],
+          "parameter": 3.2,
+          "cpu_frame_delta_l1": 6.970890678465366,
+          "gpu_frame_delta_l1": 6.970893636345863,
+          "max_frame_delta_error": 1.9073486328125e-06
+        }
+      ]
+    }
+  ]
+}

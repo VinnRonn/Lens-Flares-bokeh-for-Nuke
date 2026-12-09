@@ -4,6 +4,8 @@
 
 Standalone принимает линейную глубину или готовую карту CoC и возвращает [раздельные слои боке near и far](rnd/RND-001-highlight-extraction/README.md#rnd-006--боке-по-карте-глубины). При наличии линейной глубины [композитинг с Z-окклюзией](rnd/RND-001-highlight-extraction/README.md#композитинг-с-учётом-глубины) собирает итоговый RGB-кадр на GPU.
 
+Прототип [геометрических отражений объектива](rnd/RND-001-highlight-extraction/README.md#rnd-008--геометрические-отражения-объектива) формирует отдельный слой бликов от заданного источника, в том числе расположенного за кадром.
+
 ## Спецификации v1.1
 
 - [Technical Design Specification](docs/OpticalFX_Technical_Design_Specification_v1.1.pdf)

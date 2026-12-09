@@ -11,7 +11,14 @@ from aperture import (
     field_grid_size, prepare_bokeh_depth,
 )
 from defocus import prepare_defocus
+from chromatic import prepare_chromatic
+from distortion import (
+    inverse_sampling, prepare_distortion, prepare_image, prepare_stmap,
+)
+from flare import prepare_diffraction, prepare_ghost_render
 from highlights import prepare
+from spectral import prepare_spectral
+from tiling import iter_tile_regions, prepare_tiles
 
 
 P, U, I, Z, B = c.c_void_p, c.c_uint, c.c_int, c.c_size_t, c.c_ulonglong
@@ -31,6 +38,7 @@ SIGNATURES = {
     "EnqueueWriteBuffer": (I, P, P, U, Z, Z, P, U, P, P),
     "EnqueueNDRangeKernel": (I, P, P, U, P, P, P, U, P, P),
     "EnqueueReadBuffer": (I, P, P, U, Z, Z, P, U, P, P),
+    "Finish": (I, P),
 }
 SIGNATURES.update({
     "Release" + name: (I, P)
@@ -43,6 +51,10 @@ class OpenCLError(RuntimeError):
 
 
 class OpenCLUnavailable(OpenCLError):
+    pass
+
+
+class RenderAborted(OpenCLError):
     pass
 
 
@@ -104,10 +116,14 @@ class OpenCLHighlights:
             device_ids = (P * 1)(device)
             self.context = self.create(stack, "CreateContext", "Context", None, 1, device_ids, None, None)
             self.queue = self.create(stack, "CreateCommandQueue", "CommandQueue", self.context, device, 0)
-            source = (c.c_char_p * 3)(
+            source = (c.c_char_p * 7)(
                 Path(__file__).with_name("highlights.cl").read_bytes(),
                 Path(__file__).with_name("aperture.cl").read_bytes(),
                 Path(__file__).with_name("defocus.cl").read_bytes(),
+                Path(__file__).with_name("flare.cl").read_bytes(),
+                Path(__file__).with_name("distortion.cl").read_bytes(),
+                Path(__file__).with_name("chromatic.cl").read_bytes(),
+                Path(__file__).with_name("spectral.cl").read_bytes(),
             )
             program = self.create(stack, "CreateProgramWithSource", "Program", self.context, len(source), source, None)
             try:
@@ -122,14 +138,58 @@ class OpenCLHighlights:
             self.raster_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"rasterize_aperture")
             self.normalize_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"normalize_psf")
             self.convolve_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights")
+            self.tile_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights_tile")
+            self.region_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_highlights_region")
             self.depth_bokeh_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"convolve_depth_highlights")
             self.composite_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"composite_depth_bokeh")
             self.defocus_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"circle_of_confusion")
+            self.ghost_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"render_ghosts")
+            self.diffraction_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"render_diffraction")
+            self.warp_distortion_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"warp_distortion")
+            self.warp_stmap_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"warp_stmap")
+            self.chromatic_blur_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"chromatic_blur")
+            self.chromatic_scale_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"chromatic_scale")
+            self.spectral_kernel = self.create(stack, "CreateKernel", "Kernel", program, b"accumulate_spectral_band")
+            self._bokeh_psf_cache = None
+            self._bokeh_cache_hits = 0
+            self._bokeh_cache_misses = 0
+            stack.callback(self.clear_bokeh_cache)
             self.resources = stack.pop_all()
         return self
 
     def __exit__(self, *exc):
         self.resources.close()
+
+    def clear_bokeh_cache(self):
+        """Release the single cached fixed-radius PSF bank."""
+        if self._bokeh_psf_cache is not None:
+            self._bokeh_psf_cache["resources"].close()
+            self._bokeh_psf_cache = None
+
+    def bokeh_cache_info(self):
+        cache = self._bokeh_psf_cache
+        return {
+            "entries": int(cache is not None),
+            "bytes": cache["bytes"] if cache is not None else 0,
+            "hits": self._bokeh_cache_hits,
+            "misses": self._bokeh_cache_misses,
+        }
+
+    def _cached_bokeh_psf(self, settings, cat_eye, grid_size):
+        key = (settings, float(cat_eye), grid_size)
+        if self._bokeh_psf_cache is not None and self._bokeh_psf_cache["key"] == key:
+            self._bokeh_cache_hits += 1
+            cache = self._bokeh_psf_cache
+            return cache["psf"], cache["size"]
+        with ExitStack() as resources:
+            psf, size = self._psf_to_device(resources, settings, cat_eye, grid_size)
+            new_cache = dict(key=key, psf=psf, size=size,
+                             bytes=size * size * grid_size * grid_size * c.sizeof(c.c_float),
+                             resources=resources.pop_all())
+        self.clear_bokeh_cache()
+        self._bokeh_psf_cache = new_cache
+        self._bokeh_cache_misses += 1
+        return psf, size
 
     def _buffer(self, stack, nbytes, flags=1):
         return self.create(stack, "CreateBuffer", "MemObject", self.context, flags, nbytes, None)
@@ -139,8 +199,11 @@ class OpenCLHighlights:
 
     def _upload(self, buffers, array):
         buffer = self._buffer(buffers, array.nbytes, flags=4)
-        self.check("EnqueueWriteBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
+        self._write(buffer, array)
         return buffer
+
+    def _write(self, buffer, array):
+        self.check("EnqueueWriteBuffer", self.queue, buffer, 1, 0, array.nbytes, array.ctypes.data, 0, None, None)
 
     def _dispatch(self, kernel, shape, *args):
         for index, value in enumerate(args):
@@ -148,10 +211,14 @@ class OpenCLHighlights:
         global_size = (Z * len(shape))(*shape)
         self.check("EnqueueNDRangeKernel", self.queue, kernel, len(shape), None, global_size, None, 0, None, None)
 
-    def _extract_to_device(self, buffers, prepared, mask_buffer=None):
+    def _extract_to_device(self, buffers, prepared, mask_buffer=None, source_buffer=None, highlight_buffer=None):
         rgb, low, width, gain, weights = prepared
-        source = self._upload(buffers, rgb)
-        highlights = self._buffer(buffers, rgb.nbytes)
+        if source_buffer is None:
+            source = self._upload(buffers, rgb)
+        else:
+            source = source_buffer
+            self._write(source, rgb)
+        highlights = self._buffer(buffers, rgb.nbytes) if highlight_buffer is None else highlight_buffer
         self._dispatch(
             self.kernel, (rgb.size // 3,), P(source), P(mask_buffer or highlights),
             P(highlights), *map(c.c_float, (low, width, gain, *weights)), I(mask_buffer is not None),
@@ -177,6 +244,114 @@ class OpenCLHighlights:
         with ExitStack() as buffers:
             _, radius = self._circle_of_confusion_to_device(buffers, prepared)
             self._download(radius, result)
+        return result
+
+    def render_ghosts(self, shape, source_xy, source_rgb, ghosts, *, optical_center_xy=None,
+                      distortion=None, order="after_flare"):
+        """Return the additive ghost layer after one upload of the element parameters."""
+        (height, width), rows, warp = prepare_ghost_render(
+            shape, source_xy, source_rgb, ghosts, optical_center_xy, distortion, order,
+        )
+        if not len(rows):
+            return np.zeros((height, width, 3), dtype=np.float32)
+        result = np.empty((height, width, 3), dtype=np.float32)
+        with ExitStack() as buffers:
+            ghost_buffer = self._upload(buffers, rows)
+            output = self._buffer(buffers, result.nbytes)
+            self._dispatch(self.ghost_kernel, (width, height), P(ghost_buffer), U(len(rows)), P(output))
+            if warp is not None:
+                output = self._warp_distortion_to_device(buffers, output, (height, width), warp, True)
+            self._download(output, result)
+        return result
+
+    def render_diffraction(self, shape, source_xy, source_rgb, *, diffraction=None, streak=None):
+        """Return the additive layer with aperture spikes and an independent streak."""
+        (height, width), source, rows, spike_count = prepare_diffraction(
+            shape, source_xy, source_rgb, diffraction, streak,
+        )
+        if not len(rows):
+            return np.zeros((height, width, 3), dtype=np.float32)
+        result = np.empty((height, width, 3), dtype=np.float32)
+        with ExitStack() as buffers:
+            ray_buffer = self._upload(buffers, rows)
+            output = self._buffer(buffers, result.nbytes, flags=2)
+            self._dispatch(self.diffraction_kernel, (width, height), P(ray_buffer), U(spike_count),
+                           U(spike_count < len(rows)), *map(c.c_float, source), P(output))
+            self._download(output, result)
+        return result
+
+    def render_spectral(self, bands, wavelengths_nm, radii_px, band_to_rgb):
+        """Defocus spectral bands on GPU and read only the projected RGB frame."""
+        bands, settings, matrix = prepare_spectral(bands, wavelengths_nm, radii_px, band_to_rgb)
+        height, width, count = bands.shape
+        result = np.empty((height, width, 3), dtype=np.float32)
+        with ExitStack() as buffers:
+            source = self._upload(buffers, bands)
+            output = self._buffer(buffers, result.nbytes)
+            for band, setting in enumerate(settings):
+                psf, size = self._psf_to_device(buffers, setting, 0.0, 1)
+                self._dispatch(self.spectral_kernel, (width, height), P(source), P(psf), P(output),
+                               I(count), I(band), I(size), *map(c.c_float, matrix[band]))
+            self._download(output, result)
+        return result
+
+    def apply_chromatic(self, rgb, model):
+        """Apply RGB defocus and magnification with intermediates on the device."""
+        rgb = prepare_image(rgb)
+        scales, inverse, center, settings = prepare_chromatic(rgb.shape[:2], model)
+        height, width = rgb.shape[:2]
+        result = np.empty_like(rgb)
+        with ExitStack() as buffers:
+            current = self._upload(buffers, rgb)
+            if any(setting[0] > 0 for setting in settings):
+                profiles = [self._psf_to_device(buffers, setting, 0.0, 1) for setting in settings]
+                softened = self._buffer(buffers, rgb.nbytes)
+                self._dispatch(self.chromatic_blur_kernel, (width, height), P(current), P(softened),
+                               *(P(profile[0]) for profile in profiles),
+                               *(I(profile[1]) for profile in profiles))
+                current = softened
+            if np.any(scales != 1):
+                output = self._buffer(buffers, rgb.nbytes)
+                self._dispatch(self.chromatic_scale_kernel, (width, height), P(current), P(output),
+                               *map(c.c_float, (*center, *inverse)))
+                current = output
+            self._download(current, result)
+        return result
+
+    def warp_distortion(self, rgb, model, *, direction="distort"):
+        """Resample an RGB frame on the same canvas using the lens model."""
+        rgb = prepare_image(rgb)
+        inverse = inverse_sampling(direction)
+        prepared = prepare_distortion(rgb.shape[:2], model)
+        if not np.any(prepared[0]):
+            return rgb.copy()
+        result = np.empty_like(rgb)
+        with ExitStack() as buffers:
+            source = self._upload(buffers, rgb)
+            output = self._warp_distortion_to_device(buffers, source, rgb.shape[:2], prepared, inverse)
+            self._download(output, result)
+        return result
+
+    def _warp_distortion_to_device(self, buffers, source, shape, prepared, inverse):
+        height, width = shape
+        coefficients, geometry = prepared
+        output = self._buffer(buffers, height * width * 3 * c.sizeof(c.c_float))
+        self._dispatch(self.warp_distortion_kernel, (width, height), P(source), P(output),
+                       *map(c.c_float, (*coefficients, *geometry)), I(inverse))
+        return output
+
+    def warp_stmap(self, rgb, stmap):
+        """Resample from a custom UV map with v=0 at the bottom of the source."""
+        rgb, uv = prepare_image(rgb), prepare_stmap(stmap)
+        height, width = rgb.shape[:2]
+        result = np.empty((*uv.shape[:2], 3), dtype=np.float32)
+        with ExitStack() as buffers:
+            source = self._upload(buffers, rgb)
+            map_buffer = self._upload(buffers, uv)
+            output = self._buffer(buffers, result.nbytes, flags=2)
+            self._dispatch(self.warp_stmap_kernel, (uv.size // 2,), P(source), P(map_buffer),
+                           P(output), I(width), I(height))
+            self._download(output, result)
         return result
 
     def _circle_of_confusion_to_device(self, buffers, prepared):
@@ -275,6 +450,89 @@ class OpenCLHighlights:
             c.c_float(tolerance if use_visibility else 0),
         )
         return source, highlights, radius, near, far
+
+    def render_bokeh_streamed(self, rgb, radius, *, tile_shape=(256, 256), roi=None, abort=None,
+                              blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,
+                              low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
+        """Stream halo-expanded source tiles through reusable device buffers."""
+        settings = aperture_settings(radius, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
+        prepared = prepare(rgb, low, high, gain, color_space)
+        rgb = prepared[0]
+        height, width = rgb.shape[:2]
+        tile_height, tile_width, bounds = prepare_tiles((height, width), tile_shape, roi)
+        x0, y0, x1, y1 = bounds
+        if abort is not None and not callable(abort):
+            raise ValueError("Expected an abort callback or None")
+        if abort is not None and abort():
+            raise RenderAborted("Bokeh render cancelled before upload")
+        result = np.empty((y1 - y0, x1 - x0, 3), dtype=np.float32)
+        if not result.size:
+            return result
+        max_height, max_width = min(tile_height, y1 - y0), min(tile_width, x1 - x0)
+        halo = settings[-1]
+        pixel_bytes = 3 * c.sizeof(c.c_float)
+        input_bytes = min(height, max_height + 2 * halo) * min(width, max_width + 2 * halo) * pixel_bytes
+        with ExitStack() as buffers:
+            source = self._buffer(buffers, input_bytes, flags=4)
+            highlights = self._buffer(buffers, input_bytes)
+            output = self._buffer(buffers, max_height * max_width * pixel_bytes, flags=2)
+            psf, size = self._cached_bokeh_psf(settings, cat_eye, grid_size)
+            for destination, region in iter_tile_regions((height, width), tile_shape, bounds, halo):
+                if abort is not None and abort():
+                    raise RenderAborted("Bokeh render cancelled between streamed tiles")
+                dx0, dy0, dx1, dy1 = destination
+                sx0, sy0, sx1, sy1 = region
+                tile = np.ascontiguousarray(rgb[sy0:sy1, sx0:sx1])
+                self._extract_to_device(
+                    buffers, (tile, *prepared[1:]), source_buffer=source, highlight_buffer=highlights,
+                )
+                self._dispatch(
+                    self.region_kernel, (dx1 - dx0, dy1 - dy0), P(highlights), P(psf), P(output),
+                    *map(I, (sx1 - sx0, sy1 - sy0, size, grid_size, sx0, sy0, width, height, dx0, dy0)),
+                )
+                tile_result = np.empty((dy1 - dy0, dx1 - dx0, 3), dtype=np.float32)
+                self._download(output, tile_result)
+                result[dy0 - y0:dy1 - y0, dx0 - x0:dx1 - x0] = tile_result
+            if abort is not None and abort():
+                raise RenderAborted("Bokeh render cancelled before returning the frame")
+        return result
+
+    def render_bokeh_tiled(self, rgb, radius, *, tile_shape=(128, 128), roi=None, abort=None,
+                           blades=0, rotation=0.0, roundness=0.0, cat_eye=0.0,
+                           low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):
+        """Render an output ROI in tiles, with full-frame input and one cached PSF bank."""
+        settings = aperture_settings(radius, blades, rotation, roundness)
+        grid_size = field_grid_size(cat_eye)
+        prepared = prepare(rgb, low, high, gain, color_space)
+        height, width = prepared[0].shape[:2]
+        tile_height, tile_width, (x0, y0, x1, y1) = prepare_tiles((height, width), tile_shape, roi)
+        if abort is not None and not callable(abort):
+            raise ValueError("Expected an abort callback or None")
+        if abort is not None and abort():
+            raise RenderAborted("Bokeh render cancelled before upload")
+        result = np.empty((y1 - y0, x1 - x0, 3), dtype=np.float32)
+        if not result.size:
+            return result
+        with ExitStack() as buffers:
+            _, highlights = self._extract_to_device(buffers, prepared)
+            psf, size = self._cached_bokeh_psf(settings, cat_eye, grid_size)
+            output = self._buffer(buffers, result.nbytes, flags=2)
+            for tile_y in range(0, y1 - y0, tile_height):
+                for tile_x in range(0, x1 - x0, tile_width):
+                    if abort is not None and abort():
+                        raise RenderAborted("Bokeh render cancelled between tiles")
+                    shape = (min(tile_width, x1 - x0 - tile_x), min(tile_height, y1 - y0 - tile_y))
+                    self._dispatch(
+                        self.tile_kernel, shape, P(highlights), P(psf), P(output),
+                        *map(I, (width, height, size, grid_size, x0, y0, x1 - x0, tile_x, tile_y)),
+                    )
+                    if abort is not None:
+                        self.check("Finish", self.queue)
+            if abort is not None and abort():
+                raise RenderAborted("Bokeh render cancelled before readback")
+            self._download(output, result)
+        return result
 
     def render_bokeh(self, rgb, radius, *, blades=0, rotation=0.0, roundness=0.0,
                      cat_eye=0.0, low=1.0, high=2.0, gain=1.0, color_space="ACEScg"):

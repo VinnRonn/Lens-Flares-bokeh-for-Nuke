@@ -84,6 +84,42 @@ static float interpolate_weight(
     return mix(top, bottom, gy - y);
 }
 
+static float3 convolve_highlight_pixel(
+    __global const float *highlights,
+    __global const float *psf,
+    const int x,
+    const int y,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const int origin_x,
+    const int origin_y,
+    const int frame_width,
+    const int frame_height)
+{
+    const int half_size = size / 2;
+    float3 result = (float3)(0.0f);
+    for (int ky = 0; ky < size; ++ky) {
+        const int iy = y + half_size - ky;
+        if (iy < origin_y || iy >= origin_y + height)
+            continue;
+        const float gy = field_coordinate(iy, frame_height, grid_size);
+        for (int kx = 0; kx < size; ++kx) {
+            const int ix = x + half_size - kx;
+            if (ix < origin_x || ix >= origin_x + width)
+                continue;
+            const int cell = ky * size + kx;
+            const float weight = grid_size == 1 ? psf[cell] :
+                interpolate_weight(psf, cell, size * size, grid_size,
+                    field_coordinate(ix, frame_width, grid_size), gy);
+            if (weight > 0.0f)
+                result += vload3((size_t)(iy - origin_y) * width + ix - origin_x, highlights) * weight;
+        }
+    }
+    return result;
+}
+
 __kernel void convolve_highlights(
     __global const float *highlights,
     __global const float *psf,
@@ -95,26 +131,52 @@ __kernel void convolve_highlights(
 {
     const int x = get_global_id(0);
     const int y = get_global_id(1);
-    const int half_size = size / 2;
-    float3 result = (float3)(0.0f);
-    for (int ky = 0; ky < size; ++ky) {
-        const int iy = y + half_size - ky;
-        if (iy < 0 || iy >= height)
-            continue;
-        const float gy = field_coordinate(iy, height, grid_size);
-        for (int kx = 0; kx < size; ++kx) {
-            const int ix = x + half_size - kx;
-            if (ix < 0 || ix >= width)
-                continue;
-            const int cell = ky * size + kx;
-            const float weight = grid_size == 1 ? psf[cell] :
-                interpolate_weight(psf, cell, size * size, grid_size,
-                    field_coordinate(ix, width, grid_size), gy);
-            if (weight > 0.0f)
-                result += vload3((size_t)iy * width + ix, highlights) * weight;
-        }
-    }
-    vstore3(result, (size_t)y * width + x, output);
+    vstore3(convolve_highlight_pixel(highlights, psf, x, y, width, height, size, grid_size, 0, 0, width, height),
+            (size_t)y * width + x, output);
+}
+
+__kernel void convolve_highlights_tile(
+    __global const float *highlights,
+    __global const float *psf,
+    __global float *output,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const int roi_x,
+    const int roi_y,
+    const int roi_width,
+    const int tile_x,
+    const int tile_y)
+{
+    const int ox = tile_x + get_global_id(0);
+    const int oy = tile_y + get_global_id(1);
+    const float3 rgb = convolve_highlight_pixel(
+        highlights, psf, roi_x + ox, roi_y + oy, width, height, size, grid_size, 0, 0, width, height);
+    vstore3(rgb, (size_t)oy * roi_width + ox, output);
+}
+
+__kernel void convolve_highlights_region(
+    __global const float *highlights,
+    __global const float *psf,
+    __global float *output,
+    const int width,
+    const int height,
+    const int size,
+    const int grid_size,
+    const int origin_x,
+    const int origin_y,
+    const int frame_width,
+    const int frame_height,
+    const int output_x,
+    const int output_y)
+{
+    const int x = get_global_id(0);
+    const int y = get_global_id(1);
+    const float3 rgb = convolve_highlight_pixel(
+        highlights, psf, output_x + x, output_y + y, width, height, size, grid_size,
+        origin_x, origin_y, frame_width, frame_height);
+    vstore3(rgb, (size_t)y * get_global_size(0) + x, output);
 }
 
 __kernel void convolve_depth_highlights(

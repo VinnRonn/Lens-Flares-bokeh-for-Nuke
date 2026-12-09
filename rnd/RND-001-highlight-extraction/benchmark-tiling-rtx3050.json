@@ -1,0 +1,80 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "color_space": "ACEScg",
+  "seed": 42,
+  "repeats": 3,
+  "parameters": {
+    "radius": 4,
+    "blades": 5,
+    "rotation": 19,
+    "roundness": 0.25,
+    "cat_eye": 0.8
+  },
+  "tile_shape": [
+    128,
+    128
+  ],
+  "timing_scope": "allocation, upload, highlight extraction, requested PSF work, convolution, readback",
+  "image_buffers_scope": "logical source, extracted highlights and output allocations, excludes driver overhead",
+  "results": [
+    {
+      "resolution": [
+        1920,
+        1080
+      ],
+      "full_frame_ms": 21.691,
+      "tiled_cold_psf_ms": 26.168,
+      "tiled_warm_psf_ms": 20.327,
+      "roi_warm_psf_ms": 11.663,
+      "roi": [
+        480,
+        270,
+        1440,
+        810
+      ],
+      "max_rgb_error_vs_full": 0.0,
+      "input_upload_bytes": 24883200,
+      "full_readback_bytes": 24883200,
+      "roi_readback_bytes": 6220800,
+      "full_image_buffers_bytes": 74649600,
+      "roi_image_buffers_bytes": 55987200,
+      "psf_cache": {
+        "entries": 1,
+        "bytes": 8100,
+        "hits": 8,
+        "misses": 4
+      }
+    },
+    {
+      "resolution": [
+        3840,
+        2160
+      ],
+      "full_frame_ms": 70.119,
+      "tiled_cold_psf_ms": 84.58,
+      "tiled_warm_psf_ms": 71.526,
+      "roi_warm_psf_ms": 37.266,
+      "roi": [
+        960,
+        540,
+        2880,
+        1620
+      ],
+      "max_rgb_error_vs_full": 0.0,
+      "input_upload_bytes": 99532800,
+      "full_readback_bytes": 99532800,
+      "roi_readback_bytes": 24883200,
+      "full_image_buffers_bytes": 298598400,
+      "roi_image_buffers_bytes": 223948800,
+      "psf_cache": {
+        "entries": 1,
+        "bytes": 8100,
+        "hits": 16,
+        "misses": 8
+      }
+    }
+  ]
+}

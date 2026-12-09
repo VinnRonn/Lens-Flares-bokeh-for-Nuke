@@ -1,0 +1,62 @@
+{
+  "device": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "driver": "621.47",
+  "system": "Windows-11-10.0.26300-SP0",
+  "numpy": "2.3.5",
+  "repeats": 3,
+  "resolution": [
+    257,
+    257
+  ],
+  "point_count": 169,
+  "point_spacing_px": 20,
+  "sweep_y": 174,
+  "sweep_x_range": [
+    8,
+    248
+  ],
+  "parameters": {
+    "radius": 8,
+    "blades": 5,
+    "rotation": 25,
+    "roundness": 0.25,
+    "cat_eye": 0.8
+  },
+  "cpu_methods": {
+    "direct": {
+      "cpu_ms": 217.355,
+      "mean_point_l1_error": 0.0,
+      "max_point_l1_error": 0.0,
+      "max_one_pixel_step_l1": 0.008492177701555192,
+      "max_sweep_energy_error": 4.9301888793706894e-08
+    },
+    "nearest_5x5": {
+      "cpu_ms": 29.64,
+      "psf_bank_bytes": 28900,
+      "mean_point_l1_error": 0.10173385757920209,
+      "max_point_l1_error": 0.27642223541624844,
+      "max_one_pixel_step_l1": 0.3213838274750742,
+      "max_sweep_energy_error": 4.007597453892231e-08
+    },
+    "bilinear_5x5": {
+      "cpu_ms": 28.934,
+      "psf_bank_bytes": 28900,
+      "mean_point_l1_error": 0.07149623979010428,
+      "max_point_l1_error": 0.1148489045954193,
+      "max_one_pixel_step_l1": 0.004919507001432066,
+      "max_sweep_energy_error": 8.751703717280179e-08
+    },
+    "bilinear_9x9": {
+      "cpu_ms": 88.519,
+      "psf_bank_bytes": 93636,
+      "mean_point_l1_error": 0.026664241236975337,
+      "max_point_l1_error": 0.05186973491800018,
+      "max_one_pixel_step_l1": 0.0055737430848239455,
+      "max_sweep_energy_error": 8.67876224219799e-08
+    }
+  },
+  "production_opencl": {
+    "round_trip_ms": 3.389,
+    "max_weight_error_vs_bilinear_5x5": 9.313225746154785e-10
+  }
+}
