@@ -79,6 +79,14 @@ GPU получает RGB и одну карту, затем возвращает
 
 ## Композитинг с учётом глубины
 
+Порт P3-6 в `core/bokeh/depth_bokeh.h` предоставляет `RenderDepthBokeh` для
+готовой знаковой карты CoC и `RenderDepthComposite` для линейной карты Z.
+Входные RGB и карты — плоские массивы размером `width * height`; RGB хранится
+как `Vec3` в scene-linear ACEScg по умолчанию. Настройки `DepthBokehSettings`
+задают форму апертуры, cat-eye, пороги выделения, gain и допуск глубины в метрах.
+CPU-тест сверяет дробный радиус и cat-eye с NumPy, разделение near/far,
+сохранение энергии и отсечение на границе Z.
+
 ```python
 with OpenCLHighlights() as renderer:
     result = renderer.render_depth_composite(
