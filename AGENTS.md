@@ -12,6 +12,7 @@ Read only what the task needs.
 | `docs/OpticalFX_Technical_Design_Specification_v1.1.pdf` | Technical design | Porting to `core/`, OFX parameter mapping |
 | `docs/OpticalFX_Optical_RnD_Specification_v1.1.pdf` | Optical model specification | Choosing or reviewing an optical model |
 | `docs/OPEN_QUESTIONS.md` | Decisions already taken for the C++ phase | Before touching `core/`, `render/`, `plugins/` |
+| `docs/DEVELOPMENT_PLAN.md` | Session order, risks, session rules and metrics; task status lives in `docs/ROADMAP_STATUS.md` | Planning the next session |
 | `rnd/RND-001-highlight-extraction/README.md` | Prototype API and benchmark results; section index at the top | Working in the prototype — read the section you need, not the whole file |
 | `rnd/RND-001-highlight-extraction/*.cl` | OpenCL kernels | Changing GPU behaviour |
 | `plugins/ofx/probe.cpp` | Phase 2 OFX probe: OpenCL detection, CPU-GPU transfer cost, camera parameter channel | Phase 2 acceptance in NukeX |

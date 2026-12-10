@@ -65,6 +65,6 @@ Phase 3 не зависит от хоста NukeX, поэтому идёт па�
 
 ## PHASE 5–8 — Post-MVP
 - [ ] **Phase 5:** Advanced Optical System (Atmosphere/Halation, Lens Breathing, Physical Filters).
-- [ ] **Phase 6:** Performance Tuning (Adaptive Quality: Interactive/Preview/Final, бенчмарки 1080p → 8K).
+- [ ] **Phase 6:** Performance Tuning (Adaptive Quality: Interactive/Preview/Final, бенчмарки 1080p / 4K — 8K-кадр не помещается в 4 ГБ VRAM).
 - [ ] **Phase 7:** Designer & UX (Flare/Bokeh Designer, Viewer Overlays, Preset Browser, A/B Comparison, AI Flare Assistant).
 - [ ] **Phase 8:** Production Validation (Windows / Linux / macOS, полная визуальная регрессия).
