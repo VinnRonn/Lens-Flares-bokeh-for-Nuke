@@ -15,6 +15,8 @@ Read only what the task needs.
 | `rnd/RND-001-highlight-extraction/README.md` | Prototype API and benchmark results; section index at the top | Working in the prototype — read the section you need, not the whole file |
 | `rnd/RND-001-highlight-extraction/*.cl` | OpenCL kernels | Changing GPU behaviour |
 | `plugins/ofx/probe.cpp` | Phase 2 OFX probe: OpenCL detection, CPU-GPU transfer cost, camera parameter channel | Phase 2 acceptance in NukeX |
+| `core/` | Production C++ core, static library `opticalfx_core`; shared primitives in `core/common/` | Porting the optics from Python to C++ |
+| `core/tests/` | GoogleTest suite of the core and the `core_host_independence` guard | Checking the core |
 | `CMakePresets.json` | Reproducible build configurations | Building the plugin |
 | `tools/build.ps1` | Portable configure, build and export check; finds MSVC through vswhere | Building the plugin from Codex or a terminal |
 | `tools/Test-Prototype.ps1` | Runs the prototype unit tests with the pinned interpreter | Checking numerical behaviour |

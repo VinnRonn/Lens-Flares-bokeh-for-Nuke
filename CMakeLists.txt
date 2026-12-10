@@ -6,16 +6,21 @@ project(OpticalFX VERSION 0.1.0 LANGUAGES CXX)
 # runtime is linked statically. Override with -DOPTICALFX_STATIC_CRT=OFF to build
 # against the shared runtime instead.
 option(OPTICALFX_STATIC_CRT "Link the C runtime statically" ON)
+option(OPTICALFX_BUILD_CORE_TESTS "Build the C++ unit tests of the core" ON)
 
 if(MSVC AND OPTICALFX_STATIC_CRT)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
-# C++ unit tests of the production core (Phase 3). The framework is fetched
-# only once the first test target exists, so an untouched core pulls nothing.
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 enable_testing()
-option(OPTICALFX_BUILD_CORE_TESTS "Build the C++ unit tests of the core" ON)
-if(OPTICALFX_BUILD_CORE_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/core/tests/CMakeLists.txt")
+
+# C++ unit tests of the production core (Phase 3).
+if(OPTICALFX_BUILD_CORE_TESTS)
     include(FetchContent)
     find_package(GTest QUIET)
     if(NOT GTest_FOUND)
@@ -28,19 +33,9 @@ if(OPTICALFX_BUILD_CORE_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/core/tests/CMake
         set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
         FetchContent_MakeAvailable(googletest)
     endif()
-    add_subdirectory(core/tests)
 endif()
 
-set(CMAKE_CXX_STANDARD 17)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
-
-add_library(opticalfx_core INTERFACE)
-target_compile_features(opticalfx_core INTERFACE cxx_std_17)
-target_include_directories(opticalfx_core INTERFACE
-    $<BUILD_INTERFACE:${PROJECT_SOURCE_DIR}/core>
-)
+add_subdirectory(core)
 
 add_library(opticalfx_render INTERFACE)
 target_link_libraries(opticalfx_render INTERFACE opticalfx_core)
