@@ -46,6 +46,28 @@ max(1, abs(reference))`. This permits up to four float32 rounding steps in
 the weighted sum and smoothstep across MSVC and NumPy, while bounding error
 relative to HDR magnitude and to one unit for zero/near-zero results.
 
+## P3-3: Aperture geometry and field PSF
+
+`bokeh/psf.h` exposes `RasterizePsf`, `BuildFieldPsfBank`, and
+`SampleFieldPsf`. The rasterizer accepts radius 0–16 px, a circle (0 blades)
+or 3–16 polygon blades, rotation in degrees, and roundness 0–1. It samples
+each pixel at 8×8 subpixel positions, then divides coverage by its total.
+An empty footprint becomes a unit impulse at the centre, matching RND-002/003.
+Invalid aperture, pupil, grid, or sample coordinates throw
+`std::invalid_argument`.
+
+The field bank places PSFs on a uniform grid in normalized coordinates
+`[-1, 1]`; `SampleFieldPsf` bilinearly interpolates them for positions in
+`[0, 1]`. Pupil displacement is supplied by the caller. The cat-eye mapping
+and image convolution belong to later roadmap tasks.
+
+`tests/psf_reference.h` is regenerated with
+`.venv/Scripts/python.exe core/tests/generate_psf_reference.py`. The generator
+imports the frozen `aperture.py` and records NumPy float32 PSFs, including
+field samples. Per-weight absolute tolerance is `1e-7`: the 8×8 occupancy is
+integer and exact, so only float32 normalization and interpolation rounding
+remain. Energy must sum to 1 within `1e-6` over up to 1089 weights.
+
 ## Tests
 
 ```powershell
