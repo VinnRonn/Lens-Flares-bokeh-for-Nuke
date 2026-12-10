@@ -1,0 +1,47 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "CMake: configure (VS)",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--preset", "vs"],
+      "problemMatcher": []
+    },
+    {
+      "label": "CMake: build probe (Release)",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--build", "--preset", "vs-release"],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "CTest: check probe exports",
+      "type": "shell",
+      "command": "ctest",
+      "args": ["--preset", "vs-release", "--output-on-failure"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Python: prototype unit tests",
+      "type": "shell",
+      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "rnd/RND-001-highlight-extraction",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "group": "test",
+      "problemMatcher": []
+    }
+  ]
+}

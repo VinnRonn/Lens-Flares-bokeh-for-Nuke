@@ -1,17 +1,59 @@
 # OpticalFX Probe (Phase 2)
 
-Минимальный OFX Filter для проверки обнаружения узла в NukeX 16. Узел `OpticalFX Probe` копирует 32-bit float RGBA пиксели без изменения, включая отрицательные значения и HDR > 1. GPU и оптические эффекты в эту проверку не входят.
+Минимальный OFX Filter для проверки обнаружения узла в NukeX 16. Узел `OpticalFX Probe` копирует 32-bit float RGBA пиксели без изменения, включая отрицательные значения и HDR > 1.
+
+Дополнительно Probe снимает диагностику, которая нужна для закрытия Phase 2:
+
+- **доступный GPU API** — загрузка `OpenCL.dll`, перечисление платформ и устройств, имя устройства, версия драйвера, объём VRAM, проверка создания контекста и буфера;
+- **накладные расходы CPU↔GPU** — замер времени записи и чтения буфера размером с кадр и расчёт пропускной способности;
+- **канал параметров** — значения `cameraFov`, `cameraFocusDistance` и `cameraSource`, которые в Phase 4 будут заполняться адаптером 3D-камеры NukeX.
+
+Результаты пишутся в строковый параметр `probeReport` — их видно прямо в узле — и дублируются в лог NukeX.
 
 ## Сборка на Windows
 
-Нужны CMake 3.20+, Visual Studio 2022 с MSVC C++ и Windows SDK. Заголовки OpenFX SDK 1.5.1 уже лежат в `third_party/openfx/include`. Из корня проекта в PowerShell:
+Нужны CMake 3.20+, Visual Studio с MSVC C++ и Windows SDK. Заголовки OpenFX SDK 1.5.1 уже лежат в `third_party/openfx/include`.
+
+### Через пресеты (рекомендуется)
+
+Из корня проекта:
 
 ```powershell
-cmake -S . -B build/ofx-probe -G "Visual Studio 17 2022" -A x64
+cmake --preset vs
+cmake --build --preset vs-release
+```
+
+Результат: `build/vs/OpticalFXProbe.ofx.bundle/Contents/Win64/OpticalFXProbe.ofx`.
+
+Пресет `vs` настроен на генератор `Visual Studio 18 2026`. Если установлен Visual Studio 2022, замените генератор в `CMakePresets.json` на `Visual Studio 17 2022`: имя генератора должно соответствовать установленной версии Visual Studio, иначе конфигурация падает на шаге `project`.
+
+### Вручную
+
+```powershell
+cmake -S . -B build/ofx-probe -G "Visual Studio 18 2026" -A x64
 cmake --build build/ofx-probe --config Release --target OpticalFXProbe
 ```
 
-Результат: `build/ofx-probe/OpticalFXProbe.ofx.bundle/Contents/Win64/OpticalFXProbe.ofx`. Это CPU-only сборка; GPU драйвер не требуется. Для Release требуется совместимый Microsoft Visual C++ Redistributable 2015–2022, если runtime не установлен с Nuke или Visual Studio. Дополнительных DLL проект не поставляет.
+`cmake` не входит в PATH по умолчанию. Используйте копию из Visual Studio (`Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe`) или добавьте её в PATH.
+
+Альтернатива — Ninja из Visual Studio. Запустите `Developer PowerShell for VS`, затем:
+
+```powershell
+cmake --preset ninja-release
+cmake --build --preset ninja-release
+```
+
+### Проверка сборки
+
+```powershell
+ctest --preset vs-release --output-on-failure
+```
+
+Тест `opticalfx_probe_exports` проверяет, что модуль экспортирует `OfxGetNumberOfPlugins` и `OfxGetPlugin`. Без этих точек входа хост не загрузит узел, и проверка в NukeX закончится ничем.
+
+### Runtime
+
+Плагин собирается со статической CRT (`CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`), поэтому **Visual C++ Redistributable на машине хоста не требуется** и дополнительные DLL проект не поставляет. Соберите с `-DOPTICALFX_STATIC_CRT=OFF`, если нужна общая CRT.
 
 ## Ручная установка и проверка в NukeX 16
 
@@ -25,7 +67,8 @@ cmake --build build/ofx-probe --config Release --target OpticalFXProbe
 
    Подставьте фактический путь вашей установленной версии NukeX 16 и нужные ей аргументы запуска. Если `OFX_PLUGIN_PATH` уже содержит другие каталоги, добавьте папку через `;`, не удаляя существующие записи.
 3. Создайте `Constant` с RGBA float, подключите `OpticalFX Probe` (поиск узла по имени), затем `Viewer`. Ожидается изображение без изменения. Для более строгой проверки используйте float EXR с отрицательными и HDR значениями и сравните выход с входом через `Merge (difference)`.
-4. Если узел не появился, проверьте, что bundle содержит `Contents/Win64/OpticalFXProbe.ofx`, переменная видна процессу NukeX, а установленный NukeX 64-разрядный. Перезапустите NukeX после изменений.
+4. Раскройте параметр `probeReport` в узле. Он должен содержать версию OFX API хоста, состояние OpenCL (устройство, драйвер, VRAM), замер скорости CPU↔GPU и прочитанные значения параметров камеры. Скопируйте содержимое в отчёт о приёмке.
+5. Если узел не появился, проверьте, что bundle содержит `Contents/Win64/OpticalFXProbe.ofx`, переменная видна процессу NukeX, а установленный NukeX 64-разрядный. Перезапустите NukeX после изменений.
 
 Обновление: закройте NukeX, замените весь bundle новым из Release-сборки, запустите NukeX снова. Откат: закройте NukeX и верните сохранённую копию bundle либо удалите папку bundle и запись из `OFX_PLUGIN_PATH`.
 

@@ -8,5 +8,36 @@
     "rnd/RND-001-highlight-extraction",
     "-p",
     "test_*.py"
-  ]
+  ],
+  "cmake.buildDirectory": "${workspaceFolder}/build/vs",
+  "cmake.configureOnOpen": true,
+  "cmake.generator": "Visual Studio 18 2026",
+  "cmake.environment": {
+    "CMAKE_GENERATOR": "Visual Studio 18 2026"
+  },
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/vs/compile_commands.json",
+  "files.associations": {
+    "*.cl": "opencl",
+    "*.cu": "cuda-cpp"
+  },
+  "files.eol": "\r\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "editor.rulers": [100],
+  "search.exclude": {
+    "**/build": true,
+    "**/third_party": true,
+    "**/.venv": true
+  },
+  "[python]": {
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4
+  },
+  "[cpp]": {
+    "editor.insertSpaces": true,
+    "editor.tabSize": 4
+  },
+  "[markdown]": {
+    "files.trimTrailingWhitespace": false
+  }
 }

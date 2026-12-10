@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  prototype:
+    name: Prototype unit tests (CPU)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install pinned dependencies
+        run: python -m pip install -r rnd/RND-001-highlight-extraction/requirements.txt
+
+      - name: Run prototype unit tests
+        run: python -m unittest discover -s rnd/RND-001-highlight-extraction -p "test_*.py" -v
+
+  probe:
+    name: OFX probe build and export check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure
+        run: cmake --preset vs
+
+      - name: Build
+        run: cmake --build --preset vs-release
+
+      - name: Check exported entry points
+        run: ctest --preset vs-release --output-on-failure

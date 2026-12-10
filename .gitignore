@@ -1,2 +1,29 @@
 __pycache__/
+*.py[cod]
 .venv/
+
+# Build output
+build/
+out/
+cmake-build-*/
+*.ofx
+*.ofx.bundle/
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.exe
+
+# IDE
+.vs/
+.vscode/ipch/
+.vscode/*.user
+*.suo
+
+# Local measurement output; committed reports keep the device name in the file name
+*benchmark*-local*.json
+*validation-parity-local*.json
+
+# OS
+.DS_Store
+Thumbs.db

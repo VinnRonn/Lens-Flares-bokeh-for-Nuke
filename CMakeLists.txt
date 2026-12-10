@@ -2,6 +2,20 @@ cmake_minimum_required(VERSION 3.20)
 
 project(OpticalFX VERSION 0.1.0 LANGUAGES CXX)
 
+# The plugin is loaded into a host that ships no VC++ redistributable, so the C
+# runtime is linked statically. Override with -DOPTICALFX_STATIC_CRT=OFF to build
+# against the shared runtime instead.
+option(OPTICALFX_STATIC_CRT "Link the C runtime statically" ON)
+
+if(MSVC AND OPTICALFX_STATIC_CRT)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 add_library(opticalfx_core INTERFACE)
 target_compile_features(opticalfx_core INTERFACE cxx_std_17)
 target_include_directories(opticalfx_core INTERFACE
@@ -26,6 +40,15 @@ add_library(OpticalFXProbe MODULE plugins/ofx/probe.cpp)
 target_link_libraries(OpticalFXProbe PRIVATE opticalfx_render opticalfx_openfx_sdk)
 target_compile_features(OpticalFXProbe PRIVATE cxx_std_17)
 set_target_properties(OpticalFXProbe PROPERTIES PREFIX "" SUFFIX ".ofx")
+
+if(MSVC)
+    target_compile_options(OpticalFXProbe PRIVATE /W4 /permissive- /EHsc /utf-8)
+    target_compile_definitions(OpticalFXProbe PRIVATE
+        WIN32_LEAN_AND_MEAN NOMINMAX _CRT_SECURE_NO_WARNINGS)
+else()
+    target_compile_options(OpticalFXProbe PRIVATE -Wall -Wextra)
+endif()
+
 if(WIN32)
     set(OFX_PLATFORM "Win64")
 elseif(APPLE)
@@ -45,4 +68,19 @@ foreach(CONFIG Debug Release RelWithDebInfo MinSizeRel)
         RUNTIME_OUTPUT_DIRECTORY_${CONFIG_UPPER} "${OFX_BUNDLE_DIR}/Contents/${OFX_PLATFORM}"
     )
 endforeach()
+
+# Install the bundle next to the other plugins of the host.
+install(TARGETS OpticalFXProbe
+    LIBRARY DESTINATION "OpticalFXProbe.ofx.bundle/Contents/${OFX_PLATFORM}"
+    RUNTIME DESTINATION "OpticalFXProbe.ofx.bundle/Contents/${OFX_PLATFORM}"
+)
+
+# The bundle is useless if the mandatory entry points are missing, so check the
+# export table instead of discovering the problem inside the host.
+enable_testing()
+add_test(NAME opticalfx_probe_exports
+    COMMAND ${CMAKE_COMMAND}
+        -DOFX_BINARY=$<TARGET_FILE:OpticalFXProbe>
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CheckOfxExports.cmake)
+
 # plugins/nuke will contain the Nuke Python camera adapter.
