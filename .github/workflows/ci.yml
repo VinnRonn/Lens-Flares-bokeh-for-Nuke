@@ -23,17 +23,22 @@ jobs:
       - name: Run prototype unit tests
         run: python -m unittest discover -s rnd/RND-001-highlight-extraction -p "test_*.py" -v
 
-  probe:
-    name: OFX probe build and export check
+  core:
+    name: C++ core build and tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
+      # The runner image does not ship the Visual Studio generator used on the
+      # development machine, so CI uses the Ninja preset with the MSVC
+      # environment that the runner provides.
+      - uses: ilammy/msvc-dev-cmd@v1
+
       - name: Configure
-        run: cmake --preset vs
+        run: cmake --preset ninja-release
 
       - name: Build
-        run: cmake --build --preset vs-release
+        run: cmake --build --preset ninja-release
 
-      - name: Check exported entry points
-        run: ctest --preset vs-release --output-on-failure
+      - name: Run the C++ tests
+        run: ctest --preset ninja-release --output-on-failure
