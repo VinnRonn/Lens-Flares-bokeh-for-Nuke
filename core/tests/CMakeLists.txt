@@ -1,5 +1,6 @@
 add_executable(opticalfx_core_tests
     types_test.cpp
+    highlights_test.cpp
 )
 
 target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core gtest_main)

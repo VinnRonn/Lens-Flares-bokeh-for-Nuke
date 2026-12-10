@@ -3,6 +3,7 @@
 
 add_library(opticalfx_core STATIC
     common/types.cpp
+    color/highlights.cpp
 )
 
 target_compile_features(opticalfx_core PUBLIC cxx_std_17)
