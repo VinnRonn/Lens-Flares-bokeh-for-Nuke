@@ -14,7 +14,15 @@
 
 Нужны CMake 3.20+, Visual Studio с MSVC C++ и Windows SDK. Заголовки OpenFX SDK 1.5.1 уже лежат в `third_party/openfx/include`.
 
-### Через пресеты (рекомендуется)
+### Короткий путь (рекомендуется)
+
+```powershell
+powershell -File tools\build.ps1
+```
+
+Скрипт сам находит Visual Studio, поднимает окружение MSVC x64 и собирает пресет `ninja-release` в `build/ninja-release`. Каталог намеренно отличается от `build/vs`, который использует CMake Tools в VS Code: две сборки не делят один кэш CMake. `cmake` в PATH не требуется — нужна только Visual Studio с MSVC.
+
+### Через пресеты вручную
 
 Из корня проекта:
 

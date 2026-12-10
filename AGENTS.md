@@ -16,6 +16,8 @@ Read only what the task needs.
 | `rnd/RND-001-highlight-extraction/*.cl` | OpenCL kernels | Changing GPU behaviour |
 | `plugins/ofx/probe.cpp` | Phase 2 OFX probe: OpenCL detection, CPU-GPU transfer cost, camera parameter channel | Phase 2 acceptance in NukeX |
 | `CMakePresets.json` | Reproducible build configurations | Building the plugin |
+| `tools/build.ps1` | Portable configure, build and export check; finds MSVC through vswhere | Building the plugin from Codex or a terminal |
+| `tools/Test-Prototype.ps1` | Runs the prototype unit tests with the pinned interpreter | Checking numerical behaviour |
 | `third_party/openfx/include` | Vendored OpenFX 1.5.1 headers | Only when a host API is unclear |
 
 ## Development
@@ -37,6 +39,7 @@ Read only what the task needs.
 - Never read `third_party/` except `third_party/openfx/include`. The SDK is vendored as headers only.
 - Run the focused test file first and the full suite only when shared code or kernels changed. Reuse `benchmark.measure`, the existing transfer-count test patterns and `validate_parity.py` instead of writing new harnesses.
 - Do not re-run the benchmark set to confirm unchanged behaviour; quote the committed `benchmark-*-rtx3050.json` report instead.
+- Build and test through the repository scripts so that the agent and the IDE share one entry point: `powershell -File tools\build.ps1` for the OFX probe and `powershell -File tools\Test-Prototype.ps1` for the prototype tests. Both locate Visual Studio and the pinned interpreter themselves and need no PATH changes. The agent build goes to `build/ninja-release`, CMake Tools uses `build/vs`, so the two never share a CMake cache.
 
 ## Project skills
 

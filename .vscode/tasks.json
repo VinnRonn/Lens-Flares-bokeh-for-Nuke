@@ -2,17 +2,17 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "CMake: configure (VS)",
+      "label": "Build: OFX probe",
+      "detail": "tools/build.ps1 finds Visual Studio, builds the ninja-release preset and runs the export check",
       "type": "shell",
-      "command": "cmake",
-      "args": ["--preset", "vs"],
-      "problemMatcher": []
-    },
-    {
-      "label": "CMake: build probe (Release)",
-      "type": "shell",
-      "command": "cmake",
-      "args": ["--build", "--preset", "vs-release"],
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/build.ps1"
+      ],
       "group": {
         "kind": "build",
         "isDefault": true
@@ -20,27 +20,40 @@
       "problemMatcher": ["$msCompile"]
     },
     {
-      "label": "CTest: check probe exports",
+      "label": "Test: prototype unit tests",
+      "detail": "tools/Test-Prototype.ps1 runs the pinned interpreter from .venv",
       "type": "shell",
-      "command": "ctest",
-      "args": ["--preset", "vs-release", "--output-on-failure"],
+      "command": "powershell",
+      "args": [
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "${workspaceFolder}/tools/Test-Prototype.ps1"
+      ],
+      "group": "test",
       "problemMatcher": []
     },
     {
-      "label": "Python: prototype unit tests",
+      "label": "CMake: configure (VS generator)",
+      "detail": "Uses the build/vs directory that CMake Tools and Visual Studio share",
       "type": "shell",
-      "command": "${workspaceFolder}/.venv/Scripts/python.exe",
-      "args": [
-        "-m",
-        "unittest",
-        "discover",
-        "-s",
-        "rnd/RND-001-highlight-extraction",
-        "-p",
-        "test_*.py",
-        "-v"
-      ],
-      "group": "test",
+      "command": "cmake",
+      "args": ["--preset", "vs"],
+      "problemMatcher": []
+    },
+    {
+      "label": "CMake: build probe (VS generator, Release)",
+      "type": "shell",
+      "command": "cmake",
+      "args": ["--build", "--preset", "vs-release"],
+      "problemMatcher": ["$msCompile"]
+    },
+    {
+      "label": "CTest: check probe exports (VS generator)",
+      "type": "shell",
+      "command": "ctest",
+      "args": ["--preset", "vs-release", "--output-on-failure"],
       "problemMatcher": []
     }
   ]
