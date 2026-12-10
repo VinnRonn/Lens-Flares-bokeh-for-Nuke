@@ -2,7 +2,7 @@
 //
 // The probe copies 32-bit float RGBA pixels unchanged, including negative values
 // and HDR above 1.0, and measures the three things Phase 2 has to close inside
-// NukeX 16:
+// NukeX 17.1v2:
 //
 //   1. which GPU API is reachable from the host process,
 //   2. what a CPU to GPU buffer transfer costs,

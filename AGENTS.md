@@ -51,7 +51,7 @@ Keep AGENTS.md concise. As reusable project workflows emerge, create or update s
 - For tests, OpenCL parity, performance measurements or reference renders, use [opticalfx-validation](.agents/skills/opticalfx-validation/SKILL.md). Its environment reference contains setup commands.
 - For fitting lens profiles and assessing calibration quality, use [opticalfx-calibration](.agents/skills/opticalfx-calibration/SKILL.md).
 - For tiled rendering, ROI, GPU cache ownership or cancellation, use [opticalfx-gpu-tiling](.agents/skills/opticalfx-gpu-tiling/SKILL.md).
-- For porting R&D prototypes to C++ core, building OpenFX bundles, or NukeX 16 host integration, use [opticalfx-ofx-cpp](.agents/skills/opticalfx-ofx-cpp/SKILL.md).
+- For porting R&D prototypes to C++ core, building OpenFX bundles, or NukeX 17.1v2 host integration, use [opticalfx-ofx-cpp](.agents/skills/opticalfx-ofx-cpp/SKILL.md).
 
 ## Commits and PRs
 
