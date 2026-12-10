@@ -49,6 +49,8 @@ GPU растеризует и нормализует PSF по сетке 5×5. �
 
 ## RND-005 · Радиус дефокуса по глубине
 
+P3-5 C++ port: `core/camera/defocus.h` provides `Camera`, `Defocus::Radius`, and `RadiusMap`. Depth is linear camera-space Z in `meters_per_unit`; `frame_width_px` refers to the full frame. Negative radius is near and positive radius is far. NaN and depths at or before focal length yield zero. C++ accepts `focus_distance_m=+inf` as the analytical thin-lens limit (the Python reference accepts only finite focus). `core/tests/defocus_test.cpp` checks finite-focus NumPy values to 2e-5 px, infinite focus, depth units, and clipping. `powershell -ExecutionPolicy Bypass -File tools\build.ps1`: 3/3 CTest passed.
+
 `OpenCLHighlights.circle_of_confusion(depth, focal_length_mm=50, focus_distance_m=3, f_stop=2.8, sensor_width_mm=36)` возвращает знаковый радиус PSF в пикселях. Вход — двумерная карта линейного Z вдоль оптической оси. По умолчанию одна единица глубины равна одному метру. Для сантиметров задайте `meters_per_unit=0.01`. Для кропа или тайла укажите ширину полного изображения через `frame_width_px`. Модель предполагает квадратные пиксели.
 
 В приближении тонкой линзы радиус равен `f² / (2 N (s_f − f)) × ((s − s_f) / s) × (W / S)`. Здесь `f`, `s_f`, `s` и `S` выражены в одинаковых единицах, `N` — f-stop, `W` — ширина кадра в пикселях, `S` — ширина сенсора. Отрицательный радиус означает объект перед плоскостью фокуса, положительный — за ней. На фокусе радиус равен нулю. Глубина `+inf` даёт предел для бесконечности. NaN и глубины до фокусного расстояния объектива включительно дают нулевой радиус. `max_radius_px` ограничивает модуль радиуса и сохраняет знак. [Модель тонкой линзы](https://www.pbr-book.org/4ed/Cameras_and_Film/Projective_Camera_Models)

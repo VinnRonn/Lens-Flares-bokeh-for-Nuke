@@ -6,6 +6,7 @@ add_library(opticalfx_core STATIC
     color/highlights.cpp
     bokeh/psf.cpp
     bokeh/cat_eye.cpp
+    camera/defocus.cpp
 )
 
 target_compile_features(opticalfx_core PUBLIC cxx_std_17)

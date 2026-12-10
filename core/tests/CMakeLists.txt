@@ -3,6 +3,7 @@ add_executable(opticalfx_core_tests
     highlights_test.cpp
     psf_test.cpp
     cat_eye_test.cpp
+    defocus_test.cpp
 )
 
 target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core gtest_main)
