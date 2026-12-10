@@ -11,6 +11,26 @@ if(MSVC AND OPTICALFX_STATIC_CRT)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 endif()
 
+# C++ unit tests of the production core (Phase 3). The framework is fetched
+# only once the first test target exists, so an untouched core pulls nothing.
+enable_testing()
+option(OPTICALFX_BUILD_CORE_TESTS "Build the C++ unit tests of the core" ON)
+if(OPTICALFX_BUILD_CORE_TESTS AND EXISTS "${PROJECT_SOURCE_DIR}/core/tests/CMakeLists.txt")
+    include(FetchContent)
+    find_package(GTest QUIET)
+    if(NOT GTest_FOUND)
+        FetchContent_Declare(googletest
+            GIT_REPOSITORY https://github.com/google/googletest.git
+            GIT_TAG v1.17.0
+            GIT_SHALLOW TRUE)
+        set(gtest_force_shared_crt OFF CACHE BOOL "" FORCE)
+        set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+        set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+        FetchContent_MakeAvailable(googletest)
+    endif()
+    add_subdirectory(core/tests)
+endif()
+
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
@@ -77,7 +97,6 @@ install(TARGETS OpticalFXProbe
 
 # The bundle is useless if the mandatory entry points are missing, so check the
 # export table instead of discovering the problem inside the host.
-enable_testing()
 add_test(NAME opticalfx_probe_exports
     COMMAND ${CMAKE_COMMAND}
         -DOFX_BINARY=$<TARGET_FILE:OpticalFXProbe>
