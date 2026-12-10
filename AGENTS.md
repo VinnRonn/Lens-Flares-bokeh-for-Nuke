@@ -37,6 +37,7 @@ Read only what the task needs.
 ## Workflow & Token Economy
 
 - Before starting work, read `docs/ROADMAP_STATUS.md` and execute only one R&D stage or task per session.
+- One task per Codex chat: start a new chat for the next roadmap item. State is carried by the documents in `docs/` and by git, not by the conversation — a long chat dilutes the context window and hides the files the task actually needs. If a task cannot be committed, do not start a different task in the next chat: commit the work in progress or record the state in `docs/ROADMAP_STATUS.md` first.
 - After tests pass, mark the completed item `[x]` in `docs/ROADMAP_STATUS.md` and update the prototype README.
 - Read the section index of `rnd/RND-001-highlight-extraction/README.md` and open only the sections the task touches. The file is long; reading it whole is the most common source of waste.
 - Never read `third_party/` except `third_party/openfx/include`. The SDK is vendored as headers only.
