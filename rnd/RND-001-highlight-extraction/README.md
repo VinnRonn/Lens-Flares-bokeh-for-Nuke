@@ -172,6 +172,8 @@ with OpenCLHighlights() as renderer:
 
 На RTX 3050 полный рендер пятиугольной апертуры со стриком занял 13,3 мс на 1080p и 40,1 мс на UHD, включая загрузку параметров и чтение RGB. [Отчёт CPU/OpenCL и FFT](benchmark-diffraction-rtx3050.json).
 
+Порт P3-7 в `core/flare/` предоставляет `RenderGhosts` и `RenderDiffraction` как отдельные аддитивные слои `std::vector<Vec3>` в scene-linear ACEScg. API использует `(x, y)` центра пикселя, размер `(width, height)`, `Vec2` положения источника и `Vec3` RGB. `Ghost`, `Diffraction` и `Ray` повторяют параметры выше; `Ray` используется также для стрика. Положение источника может быть за кадром. Дисторсия слоя остаётся задачей P3-8. Контрольные пиксели с отрицательным RGB и внешним источником получены командой `.venv/Scripts/python.exe core/tests/generate_flare_reference.py`; C++ сверяется с ними в `Flare.MatchesRND008AndRND009NumPyPixels` (допуск 2e-6 для отражений, 2e-5 для лучей). `powershell -ExecutionPolicy Bypass -File tools/build.ps1`: 3/3 CTest, 28/28 GoogleTest.
+
 ## RND-010 · Дисторсия объектива
 
 ```python

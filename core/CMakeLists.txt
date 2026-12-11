@@ -8,6 +8,7 @@ add_library(opticalfx_core STATIC
     bokeh/cat_eye.cpp
     bokeh/depth_bokeh.cpp
     camera/defocus.cpp
+    flare/flare.cpp
 )
 
 target_compile_features(opticalfx_core PUBLIC cxx_std_17)

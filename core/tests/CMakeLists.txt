@@ -5,6 +5,7 @@ add_executable(opticalfx_core_tests
     cat_eye_test.cpp
     defocus_test.cpp
     depth_bokeh_test.cpp
+    flare_test.cpp
 )
 
 target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core gtest_main)
