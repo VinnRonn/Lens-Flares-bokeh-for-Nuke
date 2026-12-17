@@ -57,4 +57,6 @@ Keep AGENTS.md concise. As reusable project workflows emerge, create or update s
 
 ## Commits and PRs
 
+User shorthand: `ct` means commit the current changes; `ph` means push the current branch.
+
 Use short imperative subjects, such as `Composite GPU bokeh with depth occlusion`. Summarize behavior and test results, link the relevant issue or R&D section, and include comparison renders or benchmarks for visual or performance changes. State the GPU and benchmark command when sharing timings.

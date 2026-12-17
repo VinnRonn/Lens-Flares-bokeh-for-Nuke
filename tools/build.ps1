@@ -19,7 +19,8 @@
 #>
 param(
     [switch] $NoTest,
-    [switch] $VerboseBuild
+    [switch] $VerboseBuild,
+    [switch] $OpenCL
 )
 
 $ErrorActionPreference = "Stop"
@@ -66,7 +67,8 @@ Import-MsvcEnvironment $tools.VcVars
 $env:PATH = $tools.NinjaDir + ";" + $env:PATH
 
 Write-Host ("Building the OpticalFX OFX probe in " + $repoRoot)
-& $tools.Cmake --preset ninja-release
+$openClFlag = "-DOPTICALFX_ENABLE_OPENCL:BOOL=$($OpenCL.IsPresent.ToString().ToUpperInvariant())"
+& $tools.Cmake --preset ninja-release $openClFlag
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
 
 $buildArguments = @("--build", "--preset", "ninja-release")

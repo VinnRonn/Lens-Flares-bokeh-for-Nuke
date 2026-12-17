@@ -68,3 +68,7 @@ Phase 3 не зависит от хоста NukeX, поэтому идёт па�
 - [ ] **Phase 6:** Performance Tuning (Adaptive Quality: Interactive/Preview/Final, бенчмарки 1080p / 4K — 8K-кадр не помещается в 4 ГБ VRAM).
 - [ ] **Phase 7:** Designer & UX (Flare/Bokeh Designer, Viewer Overlays, Preset Browser, A/B Comparison, AI Flare Assistant).
 - [ ] **Phase 8:** Production Validation (Windows / Linux / macOS, полная визуальная регрессия).
+
+### P3-12 progress (2026-12-17)
+
+Optional `core/gpu/` target added with runtime OpenCL loading, NVIDIA preference, context/queue/buffers, highlight kernel, and CPU-GPU transfer counters. Default build: 3/3 CTest passed. OpenCL-enabled build is not yet verified: FetchContent could not clone pinned OpenCL-Headers because Git authentication failed (SEC_E_NO_CREDENTIALS). Remaining P3-12 work: build and parity-test highlights, port bokeh/diffraction/distortion/chromatic kernels, verify transfer costs. Leave P3-12 open.

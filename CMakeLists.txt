@@ -7,6 +7,7 @@ project(OpticalFX VERSION 0.1.0 LANGUAGES CXX)
 # against the shared runtime instead.
 option(OPTICALFX_STATIC_CRT "Link the C runtime statically" ON)
 option(OPTICALFX_BUILD_CORE_TESTS "Build the C++ unit tests of the core" ON)
+option(OPTICALFX_ENABLE_OPENCL "Build the optional OpenCL core backend" OFF)
 
 if(MSVC AND OPTICALFX_STATIC_CRT)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -36,6 +37,15 @@ if(OPTICALFX_BUILD_CORE_TESTS)
 endif()
 
 add_subdirectory(core)
+if(OPTICALFX_ENABLE_OPENCL)
+    include(FetchContent)
+    FetchContent_Declare(opencl_headers
+        GIT_REPOSITORY https://github.com/KhronosGroup/OpenCL-Headers.git
+        GIT_TAG v2024.10.24
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(opencl_headers)
+    add_subdirectory(core/gpu)
+endif()
 
 add_library(opticalfx_render INTERFACE)
 target_link_libraries(opticalfx_render INTERFACE opticalfx_core)
