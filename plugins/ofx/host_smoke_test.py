@@ -4,11 +4,14 @@ r"""Run from NukeX Script Editor after selecting a connected OpticalFX Probe.
 """
 
 import math
+import traceback
 
 import nuke
 
 
 def run(probe=None):
+    print("OpticalFX Probe START: Nuke {}".format(
+        getattr(nuke, "NUKE_VERSION_STRING", "unknown")), flush=True)
     probe = probe or nuke.selectedNode()
     required = ("cameraFov", "cameraFocusDistance", "cameraSource", "probeReport")
     missing = [name for name in required if probe.knob(name) is None]
@@ -49,9 +52,15 @@ def run(probe=None):
         if field not in report:
             raise AssertionError("probeReport is missing {!r}; force a render and retry".format(field))
 
-    print("OpticalFX Probe PASS: {} RGBA samples; max error {}".format(samples, maximum_error))
+    print("OpticalFX Probe PASS: {} RGBA samples; max error {}".format(samples, maximum_error),
+          flush=True)
     print(report)
     return report
 
 
-run()
+try:
+    run()
+except Exception as error:
+    print("OpticalFX Probe FAIL: {}: {}".format(type(error).__name__, error), flush=True)
+    traceback.print_exc()
+    raise

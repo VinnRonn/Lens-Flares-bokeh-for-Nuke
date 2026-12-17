@@ -53,6 +53,9 @@ target_include_directories(opticalfx_openfx_sdk INTERFACE "${OPENFX_INCLUDE_DIR}
 
 add_library(OpticalFXProbe MODULE plugins/ofx/probe.cpp)
 target_link_libraries(OpticalFXProbe PRIVATE opticalfx_render opticalfx_openfx_sdk)
+if(UNIX AND NOT APPLE)
+    target_link_libraries(OpticalFXProbe PRIVATE ${CMAKE_DL_LIBS})
+endif()
 target_compile_features(OpticalFXProbe PRIVATE cxx_std_17)
 set_target_properties(OpticalFXProbe PROPERTIES PREFIX "" SUFFIX ".ofx")
 

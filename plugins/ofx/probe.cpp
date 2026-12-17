@@ -11,8 +11,8 @@
 // The measurements are written to the `probeReport` parameter so they are
 // visible in the node, and posted to the host log.
 //
-// OpenCL is resolved at runtime through OpenCL.dll, so the plugin needs no
-// OpenCL SDK at build time and no import library at load time.
+// OpenCL is resolved at runtime through the platform loader, so the plugin
+// needs no OpenCL SDK at build time and no import library at load time.
 
 #include <algorithm>
 #include <chrono>
@@ -31,6 +31,9 @@
 #if defined(_WIN32)
 #include <windows.h>
 #define OFX_PROBE_API __stdcall
+#elif defined(__linux__)
+#include <dlfcn.h>
+#define OFX_PROBE_API
 #else
 #define OFX_PROBE_API
 #endif
@@ -51,8 +54,8 @@ using ClPlatformId = void*;
 using ClContext = void*;
 using ClCommandQueue = void*;
 using ClMem = void*;
-using ClMemFlags = ClUint;
-using ClQueueProperties = ClUint;
+using ClMemFlags = ClUlong;
+using ClQueueProperties = ClUlong;
 
 constexpr ClInt kClSuccess = 0;
 constexpr ClBool kClTrue = 1;
@@ -103,10 +106,47 @@ struct GpuReport {
     int error_code = 0;
 };
 
+#if !defined(_WIN32) && !defined(__linux__)
+constexpr const char* kOpenClLibrary = "OpenCL";
+#endif
+
+#if defined(_WIN32) || defined(__linux__)
 #if defined(_WIN32)
+using ModuleHandle = HMODULE;
+constexpr const char* kOpenClLibrary = "OpenCL.dll";
+#else
+using ModuleHandle = void*;
+constexpr const char* kOpenClLibrary = "libOpenCL.so.1";
+#endif
+
+ModuleHandle open_opencl() {
+#if defined(_WIN32)
+    return LoadLibraryA(kOpenClLibrary);
+#else
+    return dlopen(kOpenClLibrary, RTLD_NOW | RTLD_LOCAL);
+#endif
+}
+
+struct OpenClModule {
+    ModuleHandle handle = open_opencl();
+
+    ~OpenClModule() {
+        if (handle == nullptr) return;
+#if defined(_WIN32)
+        FreeLibrary(handle);
+#else
+        dlclose(handle);
+#endif
+    }
+};
+
 template <typename Fn>
-Fn resolve(HMODULE module, const char* name) {
+Fn resolve(ModuleHandle module, const char* name) {
+#if defined(_WIN32)
     return reinterpret_cast<Fn>(reinterpret_cast<void*>(GetProcAddress(module, name)));
+#else
+    return reinterpret_cast<Fn>(dlsym(module, name));
+#endif
 }
 #endif
 
@@ -125,30 +165,30 @@ std::string device_info_string(const OpenClApi& api, ClDeviceId device, ClUint p
 GpuReport probe_gpu(size_t requested_bytes) {
     GpuReport report;
 
-#if defined(_WIN32)
-    HMODULE module = LoadLibraryA("OpenCL.dll");
-    if (module == nullptr) {
-        report.failure = "OpenCL.dll was not found in the host process";
+#if defined(_WIN32) || defined(__linux__)
+    OpenClModule module;
+    if (module.handle == nullptr) {
+        report.failure = std::string(kOpenClLibrary) + " was not found in the host process";
         return report;
     }
     report.loader_found = true;
 
     OpenClApi api;
-    api.GetPlatformIDs = resolve<decltype(api.GetPlatformIDs)>(module, "clGetPlatformIDs");
-    api.GetDeviceIDs = resolve<decltype(api.GetDeviceIDs)>(module, "clGetDeviceIDs");
-    api.GetDeviceInfo = resolve<decltype(api.GetDeviceInfo)>(module, "clGetDeviceInfo");
-    api.CreateContext = resolve<decltype(api.CreateContext)>(module, "clCreateContext");
-    api.CreateCommandQueue = resolve<decltype(api.CreateCommandQueue)>(module, "clCreateCommandQueue");
-    api.CreateBuffer = resolve<decltype(api.CreateBuffer)>(module, "clCreateBuffer");
-    api.EnqueueWriteBuffer = resolve<decltype(api.EnqueueWriteBuffer)>(module, "clEnqueueWriteBuffer");
-    api.EnqueueReadBuffer = resolve<decltype(api.EnqueueReadBuffer)>(module, "clEnqueueReadBuffer");
-    api.Finish = resolve<decltype(api.Finish)>(module, "clFinish");
-    api.ReleaseMemObject = resolve<decltype(api.ReleaseMemObject)>(module, "clReleaseMemObject");
-    api.ReleaseCommandQueue = resolve<decltype(api.ReleaseCommandQueue)>(module, "clReleaseCommandQueue");
-    api.ReleaseContext = resolve<decltype(api.ReleaseContext)>(module, "clReleaseContext");
+    api.GetPlatformIDs = resolve<decltype(api.GetPlatformIDs)>(module.handle, "clGetPlatformIDs");
+    api.GetDeviceIDs = resolve<decltype(api.GetDeviceIDs)>(module.handle, "clGetDeviceIDs");
+    api.GetDeviceInfo = resolve<decltype(api.GetDeviceInfo)>(module.handle, "clGetDeviceInfo");
+    api.CreateContext = resolve<decltype(api.CreateContext)>(module.handle, "clCreateContext");
+    api.CreateCommandQueue = resolve<decltype(api.CreateCommandQueue)>(module.handle, "clCreateCommandQueue");
+    api.CreateBuffer = resolve<decltype(api.CreateBuffer)>(module.handle, "clCreateBuffer");
+    api.EnqueueWriteBuffer = resolve<decltype(api.EnqueueWriteBuffer)>(module.handle, "clEnqueueWriteBuffer");
+    api.EnqueueReadBuffer = resolve<decltype(api.EnqueueReadBuffer)>(module.handle, "clEnqueueReadBuffer");
+    api.Finish = resolve<decltype(api.Finish)>(module.handle, "clFinish");
+    api.ReleaseMemObject = resolve<decltype(api.ReleaseMemObject)>(module.handle, "clReleaseMemObject");
+    api.ReleaseCommandQueue = resolve<decltype(api.ReleaseCommandQueue)>(module.handle, "clReleaseCommandQueue");
+    api.ReleaseContext = resolve<decltype(api.ReleaseContext)>(module.handle, "clReleaseContext");
 
     if (api.GetPlatformIDs == nullptr || api.GetDeviceIDs == nullptr || api.GetDeviceInfo == nullptr) {
-        report.failure = "OpenCL.dll does not expose the required entry points";
+        report.failure = std::string(kOpenClLibrary) + " does not expose the required entry points";
         return report;
     }
 
@@ -203,8 +243,9 @@ GpuReport probe_gpu(size_t requested_bytes) {
     }
 
     if (api.CreateContext == nullptr || api.CreateCommandQueue == nullptr || api.CreateBuffer == nullptr ||
-        api.EnqueueWriteBuffer == nullptr || api.EnqueueReadBuffer == nullptr) {
-        report.failure = "OpenCL.dll does not expose context and buffer entry points";
+        api.EnqueueWriteBuffer == nullptr || api.EnqueueReadBuffer == nullptr ||
+        api.ReleaseMemObject == nullptr || api.ReleaseCommandQueue == nullptr || api.ReleaseContext == nullptr) {
+        report.failure = std::string(kOpenClLibrary) + " does not expose context and buffer entry points";
         return report;
     }
 
@@ -449,7 +490,7 @@ std::string build_report(OfxImageEffectHandle effect, const OfxRectI& window, co
                            read_string_parameter(param_set, "cameraSource").c_str());
 
     if (gpu.loader_found) {
-        report += "gpu: OpenCL.dll loaded\n";
+        report += format_line("gpu: %s loaded\n", kOpenClLibrary);
         report += format_line("gpu: platforms=%u devices=%u\n", gpu.platform_count, gpu.device_count);
         report += format_line("gpu: device=%s\n", gpu.device_name.c_str());
         report += format_line("gpu: vendor=%s driver=%s\n", gpu.vendor.c_str(), gpu.driver_version.c_str());

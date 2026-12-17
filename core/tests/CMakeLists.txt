@@ -11,7 +11,7 @@ add_executable(opticalfx_core_tests
     bokeh_profile_test.cpp
 )
 
-target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core gtest_main)
+target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core GTest::gtest_main)
 target_compile_features(opticalfx_core_tests PRIVATE cxx_std_17)
 
 if(MSVC)
