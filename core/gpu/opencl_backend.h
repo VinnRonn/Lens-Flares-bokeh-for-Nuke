@@ -8,6 +8,7 @@
 
 #include "color/highlights.h"
 #include "bokeh/psf.h"
+#include "lens/lens.h"
 
 namespace opticalfx::gpu {
 
@@ -32,6 +33,8 @@ public:
     std::vector<Vec3> RenderBokeh(const std::vector<Vec3>& pixels, int width, int height,
         const Aperture& aperture, float low, float high, float gain,
         LinearRgbSpace space, TransferStats* stats = nullptr);
+    std::vector<Vec3> ApplyChromatic(const std::vector<Vec3>& pixels, int width, int height,
+        const ChromaticAberration& model, TransferStats* stats = nullptr);
 
 private:
     struct Impl;

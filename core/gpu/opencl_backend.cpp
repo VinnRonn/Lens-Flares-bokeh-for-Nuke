@@ -4,6 +4,7 @@
 #include <CL/cl.h>
 
 #include <chrono>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -51,6 +52,45 @@ __kernel void convolve_bokeh(__global const float *source, __global const float 
     }
     vstore3(sum, (size_t)pixel, output);
 }
+__kernel void chromatic_blur(__global const float *source, __global const float *psf,
+    __global float *blurred, int width, int height, int4 offsets, int4 radii) {
+    int pixel = (int)get_global_id(0);
+    int x = pixel % width, y = pixel / width;
+    for (int channel = 0; channel < 3; ++channel) {
+        int radius = channel == 0 ? radii.x : channel == 1 ? radii.y : radii.z;
+        int offset = channel == 0 ? offsets.x : channel == 1 ? offsets.y : offsets.z;
+        int side = 2 * radius + 1;
+        float sum = 0.0f;
+        for (int row = 0; row < side; ++row) for (int col = 0; col < side; ++col) {
+            int sx = x + col - radius, sy = y + row - radius;
+            if (sx >= 0 && sx < width && sy >= 0 && sy < height)
+                sum += source[3 * (sy * width + sx) + channel] * psf[offset + row * side + col];
+        }
+        blurred[3 * pixel + channel] = sum;
+    }
+}
+__kernel void chromatic_scale(__global const float *blurred, __global float *output,
+    int width, int height, float4 inverse_scales, float2 center) {
+    int pixel = (int)get_global_id(0);
+    int x = pixel % width, y = pixel / width;
+    for (int channel = 0; channel < 3; ++channel) {
+        float inv = channel == 0 ? inverse_scales.x : channel == 1 ? inverse_scales.y : inverse_scales.z;
+        float px = ((float)x - center.x) * inv + center.x;
+        float py = ((float)y - center.y) * inv + center.y;
+        float sum = 0.0f;
+        if (isfinite(px) && isfinite(py) && px > -1.0f && py > -1.0f && px < width && py < height) {
+            int ix = (int)floor(px), iy = (int)floor(py);
+            float tx = px - ix, ty = py - iy;
+            for (int dy = 0; dy < 2; ++dy) for (int dx = 0; dx < 2; ++dx) {
+                int sx = ix + dx, sy = iy + dy;
+                if (sx >= 0 && sx < width && sy >= 0 && sy < height)
+                    sum += (dx ? tx : 1.0f - tx) * (dy ? ty : 1.0f - ty) *
+                        blurred[3 * (sy * width + sx) + channel];
+            }
+        }
+        output[3 * pixel + channel] = sum;
+    }
+}
 )CLC";
 
 void Check(cl_int status, const char* operation) {
@@ -88,6 +128,8 @@ struct OpenClBackend::Impl {
     cl_program program = nullptr;
     cl_kernel kernel = nullptr;
     cl_kernel bokeh_kernel = nullptr;
+    cl_kernel chromatic_blur_kernel = nullptr;
+    cl_kernel chromatic_scale_kernel = nullptr;
     cl_device_id device = nullptr;
 
 #define CL_ENTRY(name) decltype(&::name) name = nullptr
@@ -170,9 +212,15 @@ struct OpenClBackend::Impl {
         Check(error, "clCreateKernel");
         bokeh_kernel = clCreateKernel(program, "convolve_bokeh", &error);
         Check(error, "clCreateKernel(convolve_bokeh)");
+        chromatic_blur_kernel = clCreateKernel(program, "chromatic_blur", &error);
+        Check(error, "clCreateKernel(chromatic_blur)");
+        chromatic_scale_kernel = clCreateKernel(program, "chromatic_scale", &error);
+        Check(error, "clCreateKernel(chromatic_scale)");
     }
 
     void Cleanup() {
+        if (chromatic_scale_kernel) clReleaseKernel(chromatic_scale_kernel);
+        if (chromatic_blur_kernel) clReleaseKernel(chromatic_blur_kernel);
         if (bokeh_kernel) clReleaseKernel(bokeh_kernel);
         if (kernel) clReleaseKernel(kernel);
         if (program) clReleaseProgram(program);
@@ -339,6 +387,97 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
     api.clReleaseMemObject(result);
     api.clReleaseMemObject(weights);
     api.clReleaseMemObject(highlights);
+    api.clReleaseMemObject(input);
+    std::vector<Vec3> image;
+    image.reserve(pixels.size());
+    for (size_t i = 0; i < pixels.size(); ++i)
+        image.push_back({output[3*i], output[3*i+1], output[3*i+2]});
+    return image;
+}
+
+std::vector<Vec3> OpenClBackend::ApplyChromatic(const std::vector<Vec3>& pixels,
+    int width, int height, const ChromaticAberration& model, TransferStats* stats) {
+    if (stats) *stats = {};
+    if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height != pixels.size())
+        throw std::invalid_argument("Invalid RGB image dimensions");
+    const Vec2 center = model.center ? *model.center :
+        Vec2{(width - 1) * 0.5f, (height - 1) * 0.5f};
+    if (!std::isfinite(center.x) || !std::isfinite(center.y))
+        throw std::invalid_argument("Invalid center");
+    std::array<cl_int, 4> offsets{}, radii{};
+    std::array<float, 4> inverse_scales{};
+    std::vector<float> psf_weights;
+    for (int channel = 0; channel < 3; ++channel) {
+        const float scale = model.scales_rgb[channel];
+        if (!std::isfinite(scale) || scale <= 0 || !std::isfinite(1.0f / scale))
+            throw std::invalid_argument("Invalid RGB scale");
+        const Psf psf = RasterizePsf({model.radii_rgb[channel], 0, 0, 0});
+        offsets[channel] = static_cast<cl_int>(psf_weights.size());
+        radii[channel] = psf.half_size;
+        inverse_scales[channel] = 1.0f / scale;
+        psf_weights.insert(psf_weights.end(), psf.weights.begin(), psf.weights.end());
+    }
+    if (pixels.size() > std::numeric_limits<size_t>::max() / (3 * sizeof(float)))
+        throw std::overflow_error("Image too large");
+    std::vector<float> source;
+    source.reserve(pixels.size() * 3);
+    for (const Vec3& p : pixels) {
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+            throw std::invalid_argument("Expected finite RGB");
+        source.insert(source.end(), {p.x, p.y, p.z});
+    }
+    std::vector<float> output(source.size());
+    const size_t rgb_bytes = source.size() * sizeof(float);
+    const size_t psf_bytes = psf_weights.size() * sizeof(float);
+    auto& api = *impl_;
+    std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
+    cl_mem input = nullptr, weights = nullptr, blurred = nullptr, result = nullptr;
+    cl_int error = 0;
+    try {
+        input = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(input)");
+        weights = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, psf_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(psf)");
+        blurred = api.clCreateBuffer(api.context, CL_MEM_READ_WRITE, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(blurred)");
+        result = api.clCreateBuffer(api.context, CL_MEM_WRITE_ONLY, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(output)");
+        auto start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, rgb_bytes, source.data(), 0, nullptr, nullptr), "upload rgb");
+        Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, psf_bytes, psf_weights.data(), 0, nullptr, nullptr), "upload psf");
+        auto end = std::chrono::steady_clock::now();
+        if (stats) { stats->uploaded_bytes = rgb_bytes + psf_bytes; stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+        const size_t global = pixels.size();
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 0, sizeof(input), &input), "blur input");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 1, sizeof(weights), &weights), "blur psf");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 2, sizeof(blurred), &blurred), "blur output");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 3, sizeof(width), &width), "blur width");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 4, sizeof(height), &height), "blur height");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 5, sizeof(offsets), offsets.data()), "blur offsets");
+        Check(api.clSetKernelArg(api.chromatic_blur_kernel, 6, sizeof(radii), radii.data()), "blur radii");
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.chromatic_blur_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "chromatic blur");
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 0, sizeof(blurred), &blurred), "scale input");
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 1, sizeof(result), &result), "scale output");
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 2, sizeof(width), &width), "scale width");
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 3, sizeof(height), &height), "scale height");
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 4, sizeof(inverse_scales), inverse_scales.data()), "scale factors");
+        const std::array<float, 2> center_xy{center.x, center.y};
+        Check(api.clSetKernelArg(api.chromatic_scale_kernel, 5, sizeof(center_xy), center_xy.data()), "scale center");
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.chromatic_scale_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "chromatic scale");
+        start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueReadBuffer(api.queue, result, CL_TRUE, 0, rgb_bytes, output.data(), 0, nullptr, nullptr), "read chromatic");
+        end = std::chrono::steady_clock::now();
+        if (stats) { stats->downloaded_bytes = rgb_bytes; stats->download_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+    } catch (...) {
+        if (result) api.clReleaseMemObject(result);
+        if (blurred) api.clReleaseMemObject(blurred);
+        if (weights) api.clReleaseMemObject(weights);
+        if (input) api.clReleaseMemObject(input);
+        throw;
+    }
+    api.clReleaseMemObject(result);
+    api.clReleaseMemObject(blurred);
+    api.clReleaseMemObject(weights);
     api.clReleaseMemObject(input);
     std::vector<Vec3> image;
     image.reserve(pixels.size());

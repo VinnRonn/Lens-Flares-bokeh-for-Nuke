@@ -92,4 +92,40 @@ TEST(OpenClBokeh, MatchesCpuPsfAndKeepsIntermediateOnGpu) {
     }
 }
 
+TEST(OpenClChromatic, MatchesCpuWithSignedHdrAndCountsTransfers) {
+    std::unique_ptr<opticalfx::gpu::OpenClBackend> backend;
+    try { backend = std::make_unique<opticalfx::gpu::OpenClBackend>(); }
+    catch (const std::runtime_error& error) {
+        const std::string message = error.what();
+        if (message == "OpenCL loader unavailable" || message == "No OpenCL platform" ||
+            message == "No OpenCL GPU device") GTEST_SKIP() << message;
+        throw;
+    }
+    constexpr int width = 7, height = 5;
+    std::vector<opticalfx::Vec3> rgb(width * height);
+    rgb[0] = {1000.0f, -4.0f, 2.0f};
+    rgb[2 * width + 3] = {10.0f, -1.0f, 3.0f};
+    const opticalfx::Vec2 center{2.25f, 1.5f};
+    opticalfx::ChromaticAberration model;
+    model.scales_rgb = {1.1f, 1.0f, 0.8f};
+    model.radii_rgb = {0.0f, 1.25f, 2.0f};
+    model.center = &center;
+    opticalfx::gpu::TransferStats stats;
+    const auto actual = backend->ApplyChromatic(rgb, width, height, model, &stats);
+    const auto expected = opticalfx::ApplyChromatic(rgb, width, height, model);
+    ASSERT_EQ(actual.size(), expected.size());
+    size_t psf_bytes = 0;
+    for (float radius : model.radii_rgb)
+        psf_bytes += opticalfx::RasterizePsf({radius, 0, 0, 0}).weights.size() * sizeof(float);
+    EXPECT_EQ(stats.uploaded_bytes, rgb.size() * 3 * sizeof(float) + psf_bytes);
+    EXPECT_EQ(stats.downloaded_bytes, rgb.size() * 3 * sizeof(float));
+    for (size_t i = 0; i < actual.size(); ++i) {
+        EXPECT_NEAR(actual[i].x, expected[i].x, 2e-4f) << i;
+        EXPECT_NEAR(actual[i].y, expected[i].y, 2e-5f) << i;
+        EXPECT_NEAR(actual[i].z, expected[i].z, 2e-5f) << i;
+    }
+    model.scales_rgb[0] = 0;
+    EXPECT_THROW(backend->ApplyChromatic(rgb, width, height, model), std::invalid_argument);
+}
+
 }  // namespace

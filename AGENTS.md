@@ -37,11 +37,13 @@ Read only what the task needs.
 ## Workflow & Token Economy
 
 - Before starting work, read `docs/ROADMAP_STATUS.md` and execute only one R&D stage or task per session.
+- At the start of every task, follow the startup and verification checklist in `docs/DEVELOPMENT_PLAN.md`. Scope work to one reviewable slice of the active roadmap item; keep that item open until all its acceptance criteria pass.
+- Inspect `git status --short` before edits and preserve existing work. Search paths and symbols with `rg` before opening files; limit output to relevant sections and errors. Keep progress notes in the roadmap so a new chat can resume without replaying prior logs.
 - One task per Codex chat: start a new chat for the next roadmap item. State is carried by the documents in `docs/` and by git, not by the conversation — a long chat dilutes the context window and hides the files the task actually needs. If a task cannot be committed, do not start a different task in the next chat: commit the work in progress or record the state in `docs/ROADMAP_STATUS.md` first.
 - After tests pass, mark the completed item `[x]` in `docs/ROADMAP_STATUS.md` and update the prototype README.
 - Read the section index of `rnd/RND-001-highlight-extraction/README.md` and open only the sections the task touches. The file is long; reading it whole is the most common source of waste.
 - Never read `third_party/` except `third_party/openfx/include`. The SDK is vendored as headers only.
-- Run the focused test file first and the full suite only when shared code or kernels changed. Reuse `benchmark.measure`, the existing transfer-count test patterns and `validate_parity.py` instead of writing new harnesses.
+- Run the focused test first, then the required C++/GPU checks for affected shared code or kernels. Reuse `benchmark.measure`, the existing transfer-count test patterns and `validate_parity.py` instead of writing new harnesses. Never skip real-GPU parity or transfer checks solely to save tokens.
 - Do not re-run the benchmark set to confirm unchanged behaviour; quote the committed `benchmark-*-rtx3050.json` report instead.
 - Build and test through the repository scripts so that the agent and the IDE share one entry point: `powershell -File tools\build.ps1` for the OFX probe and `powershell -File tools\Test-Prototype.ps1` for the prototype tests. Both locate Visual Studio and the pinned interpreter themselves and need no PATH changes. The agent build goes to `build/ninja-release`, CMake Tools uses `build/vs`, so the two never share a CMake cache.
 
