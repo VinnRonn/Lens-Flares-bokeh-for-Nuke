@@ -12,6 +12,7 @@ add_library(opticalfx_core STATIC
     lens/lens.cpp
     lens/ghost_profile.cpp
     lens/bokeh_profile.cpp
+    lens/profile_json.cpp
 )
 
 target_compile_features(opticalfx_core PUBLIC cxx_std_17)

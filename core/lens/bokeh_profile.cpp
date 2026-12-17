@@ -99,10 +99,11 @@ BokehFitResult FitBokehProfile(const std::vector<BokehCalibrationFrame>& frames,
     float rlo = options.radius_min, rhi = options.radius_max;
     float clo = options.cat_eye_min, chi = options.cat_eye_max;
     for (int level = 0; level <= options.refinements; ++level) {
-        const int samples = level == 0 ? 9 : 5;
-        metrics.radius_step = (rhi - rlo) / (samples - 1);
-        metrics.cat_eye_step = (chi - clo) / (samples - 1);
-        for (int ri = 0; ri < samples; ++ri) for (int ci = 0; ci < samples; ++ci) {
+        const int radius_samples = level == 0 ? 33 : 5;
+        const int cat_eye_samples = level == 0 ? 9 : 5;
+        metrics.radius_step = (rhi - rlo) / (radius_samples - 1);
+        metrics.cat_eye_step = (chi - clo) / (cat_eye_samples - 1);
+        for (int ri = 0; ri < radius_samples; ++ri) for (int ci = 0; ci < cat_eye_samples; ++ci) {
             BokehProfile candidate = initial;
             candidate.aperture.radius = rlo + ri * metrics.radius_step;
             candidate.cat_eye = clo + ci * metrics.cat_eye_step;
