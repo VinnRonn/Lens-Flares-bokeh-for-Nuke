@@ -33,6 +33,24 @@ __kernel void extract_highlights(__global const float *source, __global float *m
     if (write_mask) mask[pixel] = weight;
     vstore3(rgb * (weight * gain), pixel, highlights);
 }
+__kernel void convolve_bokeh(__global const float *source, __global const float *psf,
+    __global float *output, int width, int height, int radius) {
+    int pixel = (int)get_global_id(0);
+    int x = pixel % width, y = pixel / width;
+    int side = 2 * radius + 1;
+    float3 sum = (float3)(0.0f);
+    for (int dy = -radius; dy <= radius; ++dy) {
+        int sy = y - dy;
+        if (sy < 0 || sy >= height) continue;
+        for (int dx = -radius; dx <= radius; ++dx) {
+            int sx = x - dx;
+            if (sx < 0 || sx >= width) continue;
+            float weight = psf[(dy + radius) * side + dx + radius];
+            sum += vload3((size_t)(sy * width + sx), source) * weight;
+        }
+    }
+    vstore3(sum, (size_t)pixel, output);
+}
 )CLC";
 
 void Check(cl_int status, const char* operation) {
@@ -69,6 +87,7 @@ struct OpenClBackend::Impl {
     cl_command_queue queue = nullptr;
     cl_program program = nullptr;
     cl_kernel kernel = nullptr;
+    cl_kernel bokeh_kernel = nullptr;
     cl_device_id device = nullptr;
 
 #define CL_ENTRY(name) decltype(&::name) name = nullptr
@@ -149,9 +168,12 @@ struct OpenClBackend::Impl {
         }
         kernel = clCreateKernel(program, "extract_highlights", &error);
         Check(error, "clCreateKernel");
+        bokeh_kernel = clCreateKernel(program, "convolve_bokeh", &error);
+        Check(error, "clCreateKernel(convolve_bokeh)");
     }
 
     void Cleanup() {
+        if (bokeh_kernel) clReleaseKernel(bokeh_kernel);
         if (kernel) clReleaseKernel(kernel);
         if (program) clReleaseProgram(program);
         if (queue) clReleaseCommandQueue(queue);
@@ -242,6 +264,87 @@ std::vector<HighlightResult> OpenClBackend::ExtractHighlights(
     for (size_t i = 0; i < pixels.size(); ++i)
         highlights.push_back({mask[i], {output[3*i], output[3*i+1], output[3*i+2]}});
     return highlights;
+}
+
+std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
+    int width, int height, const Aperture& aperture, float low, float high,
+    float gain, LinearRgbSpace space, TransferStats* stats) {
+    if (stats) *stats = {};
+    if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height != pixels.size())
+        throw std::invalid_argument("Invalid image dimensions");
+    const float range = high - low;
+    if (!std::isfinite(low) || !std::isfinite(high) || !std::isfinite(range) ||
+        range <= 0 || !std::isfinite(gain) || gain < 0 ||
+        (space != LinearRgbSpace::ACEScg && space != LinearRgbSpace::Rec709))
+        throw std::invalid_argument("Invalid highlight parameters");
+    for (const Vec3& p : pixels)
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+            throw std::invalid_argument("Expected finite RGB");
+    const Psf psf = RasterizePsf(aperture);
+    if (pixels.size() > std::numeric_limits<size_t>::max() / (3 * sizeof(float)))
+        throw std::overflow_error("Image too large");
+    std::vector<float> source;
+    source.reserve(pixels.size() * 3);
+    for (const auto& p : pixels) { source.push_back(p.x); source.push_back(p.y); source.push_back(p.z); }
+    std::vector<float> output(source.size());
+    const size_t rgb_bytes = source.size() * sizeof(float);
+    const size_t psf_bytes = psf.weights.size() * sizeof(float);
+    auto& api = *impl_;
+    std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
+    cl_int error = 0;
+    cl_mem input = nullptr, highlights = nullptr, weights = nullptr, result = nullptr;
+    try {
+        input = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(input)");
+        highlights = api.clCreateBuffer(api.context, CL_MEM_READ_WRITE, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(highlights)");
+        weights = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, psf_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(psf)");
+        result = api.clCreateBuffer(api.context, CL_MEM_WRITE_ONLY, rgb_bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(output)");
+        auto start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, rgb_bytes, source.data(), 0, nullptr, nullptr), "upload rgb");
+        Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, psf_bytes, psf.weights.data(), 0, nullptr, nullptr), "upload psf");
+        auto end = std::chrono::steady_clock::now();
+        if (stats) { stats->uploaded_bytes = rgb_bytes + psf_bytes; stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+        const float r = space == LinearRgbSpace::ACEScg ? 0.2722287168f : 0.2126f;
+        const float g = space == LinearRgbSpace::ACEScg ? 0.6740817658f : 0.7152f;
+        const float b = space == LinearRgbSpace::ACEScg ? 0.0536895174f : 0.0722f;
+        const cl_int write_mask = 0;
+        Check(api.clSetKernelArg(api.kernel, 0, sizeof(input), &input), "arg source");
+        Check(api.clSetKernelArg(api.kernel, 1, sizeof(result), &result), "arg unused mask");
+        Check(api.clSetKernelArg(api.kernel, 2, sizeof(highlights), &highlights), "arg highlights");
+        const float args[] = {low, range, gain, r, g, b};
+        for (cl_uint i = 0; i < 6; ++i) Check(api.clSetKernelArg(api.kernel, i+3, sizeof(float), &args[i]), "arg scalar");
+        Check(api.clSetKernelArg(api.kernel, 9, sizeof(write_mask), &write_mask), "arg write mask");
+        const size_t global = pixels.size();
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "extract kernel");
+        Check(api.clSetKernelArg(api.bokeh_kernel, 0, sizeof(highlights), &highlights), "arg highlights");
+        Check(api.clSetKernelArg(api.bokeh_kernel, 1, sizeof(weights), &weights), "arg psf");
+        Check(api.clSetKernelArg(api.bokeh_kernel, 2, sizeof(result), &result), "arg output");
+        const int shape[] = {width, height, psf.half_size};
+        for (cl_uint i = 0; i < 3; ++i) Check(api.clSetKernelArg(api.bokeh_kernel, i+3, sizeof(int), &shape[i]), "arg shape");
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.bokeh_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "bokeh kernel");
+        start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueReadBuffer(api.queue, result, CL_TRUE, 0, rgb_bytes, output.data(), 0, nullptr, nullptr), "read bokeh");
+        end = std::chrono::steady_clock::now();
+        if (stats) { stats->downloaded_bytes = rgb_bytes; stats->download_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+    } catch (...) {
+        if (result) api.clReleaseMemObject(result);
+        if (weights) api.clReleaseMemObject(weights);
+        if (highlights) api.clReleaseMemObject(highlights);
+        if (input) api.clReleaseMemObject(input);
+        throw;
+    }
+    api.clReleaseMemObject(result);
+    api.clReleaseMemObject(weights);
+    api.clReleaseMemObject(highlights);
+    api.clReleaseMemObject(input);
+    std::vector<Vec3> image;
+    image.reserve(pixels.size());
+    for (size_t i = 0; i < pixels.size(); ++i)
+        image.push_back({output[3*i], output[3*i+1], output[3*i+2]});
+    return image;
 }
 
 }  // namespace opticalfx::gpu

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "color/highlights.h"
+#include "bokeh/psf.h"
 
 namespace opticalfx::gpu {
 
@@ -28,6 +29,9 @@ public:
     const std::string& device_name() const { return device_name_; }
     std::vector<HighlightResult> ExtractHighlights(const std::vector<Vec3>& pixels,
         float low, float high, float gain, LinearRgbSpace space, TransferStats* stats = nullptr);
+    std::vector<Vec3> RenderBokeh(const std::vector<Vec3>& pixels, int width, int height,
+        const Aperture& aperture, float low, float high, float gain,
+        LinearRgbSpace space, TransferStats* stats = nullptr);
 
 private:
     struct Impl;
