@@ -10,6 +10,8 @@ add_library(opticalfx_core STATIC
     camera/defocus.cpp
     flare/flare.cpp
     lens/lens.cpp
+    lens/ghost_profile.cpp
+    lens/bokeh_profile.cpp
 )
 
 target_compile_features(opticalfx_core PUBLIC cxx_std_17)

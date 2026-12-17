@@ -7,6 +7,8 @@ add_executable(opticalfx_core_tests
     depth_bokeh_test.cpp
     flare_test.cpp
     lens_test.cpp
+    ghost_profile_test.cpp
+    bokeh_profile_test.cpp
 )
 
 target_link_libraries(opticalfx_core_tests PRIVATE opticalfx_core gtest_main)
