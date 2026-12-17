@@ -210,6 +210,58 @@ TEST(OpenClDepthBokeh, MatchesCpuLayersAndCountsTransfers) {
     }
 }
 
+TEST(OpenClDepthBokeh, ZOcclusionMatchesCpuComposite) {
+    std::unique_ptr<opticalfx::gpu::OpenClBackend> backend;
+    try { backend = std::make_unique<opticalfx::gpu::OpenClBackend>(); }
+    catch (const std::runtime_error& error) {
+        const std::string message = error.what();
+        if (message == "OpenCL loader unavailable" || message == "No OpenCL platform" ||
+            message == "No OpenCL GPU device") GTEST_SKIP() << message;
+        throw;
+    }
+    constexpr int width = 7, height = 5;
+    std::vector<opticalfx::Vec3> rgb(width * height);
+    std::vector<float> depth(width * height, 8.0f);
+    rgb[2 * width + 2] = {20, -2, 5}; depth[2 * width + 2] = 12.0f;
+    rgb[2 * width + 4] = {9, 1, -0.5f}; depth[2 * width + 4] = 2.0f;
+    depth[2 * width + 3] = 4.0f;
+    opticalfx::Camera camera;
+    camera.focus_distance_m = 4;
+    opticalfx::DepthBokehSettings settings;
+    settings.aperture = {2.0f, 5, 0, 0};
+    settings.low = 0.1f; settings.high = 0.2f;
+    for (float tolerance : {0.0f, 20.0f}) {
+        settings.depth_tolerance_m = tolerance;
+        camera.frame_width_px = width;
+        camera.max_radius_px = settings.aperture.radius;
+        const auto coc = opticalfx::Defocus(camera).RadiusMap(depth);
+        opticalfx::gpu::TransferStats stats;
+        const auto layers = backend->RenderDepthBokeh(rgb, coc, width, height,
+            settings, &stats, &depth, &camera);
+        const auto expected = opticalfx::RenderDepthComposite(rgb, depth, width, height, camera, settings);
+        if (tolerance == 0) EXPECT_EQ(layers.far[2 * width + 3].x, 0);
+        else EXPECT_GT(layers.far[2 * width + 3].x, 0);
+        EXPECT_EQ(stats.downloaded_bytes, rgb.size() * 6 * sizeof(float));
+        size_t bank_bytes = 0;
+        for (int r = 0; r <= 2; ++r) {
+            auto aperture = settings.aperture; aperture.radius = static_cast<float>(r);
+            for (const auto& psf : opticalfx::BuildCatEyeBank(aperture, 0).psfs)
+                bank_bytes += psf.weights.size() * sizeof(float);
+        }
+        EXPECT_EQ(stats.uploaded_bytes, rgb.size() * 5 * sizeof(float) +
+            bank_bytes + 3 * sizeof(int));
+        for (size_t i = 0; i < rgb.size(); ++i) {
+            const auto highlight = opticalfx::ExtractHighlight(rgb[i], settings.low,
+                settings.high, 1, settings.color_space).rgb;
+            const auto moved = coc[i] != 0 ? highlight : opticalfx::Vec3{};
+            const auto actual = rgb[i] + layers.near[i] + layers.far[i] - moved;
+            EXPECT_NEAR(actual.x, expected[i].x, 3e-4f) << i;
+            EXPECT_NEAR(actual.y, expected[i].y, 3e-4f) << i;
+            EXPECT_NEAR(actual.z, expected[i].z, 3e-4f) << i;
+        }
+    }
+}
+
 TEST(OpenClChromatic, MatchesCpuWithSignedHdrAndCountsTransfers) {
     std::unique_ptr<opticalfx::gpu::OpenClBackend> backend;
     try { backend = std::make_unique<opticalfx::gpu::OpenClBackend>(); }

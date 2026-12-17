@@ -37,7 +37,8 @@ public:
         LinearRgbSpace space, TransferStats* stats = nullptr, float cat_eye = 0);
     DepthBokehLayers RenderDepthBokeh(const std::vector<Vec3>& pixels,
         const std::vector<float>& coc, int width, int height,
-        const DepthBokehSettings& settings, TransferStats* stats = nullptr);
+        const DepthBokehSettings& settings, TransferStats* stats = nullptr,
+        const std::vector<float>* depth = nullptr, const Camera* camera = nullptr);
     std::vector<float> CircleOfConfusion(const std::vector<float>& depth,
         const Camera& camera, TransferStats* stats = nullptr);
     std::vector<Vec3> ApplyChromatic(const std::vector<Vec3>& pixels, int width, int height,

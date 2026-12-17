@@ -106,7 +106,8 @@ __kernel void circle_of_confusion(__global const float *depth, __global float *c
 __kernel void depth_layers(__global const float *highlights, __global const float *coc,
     __global const float *bank, __global const int *offsets, __global float *near_layer,
     __global float *far_layer, int width, int height, int max_radius, int grid,
-    float radius_limit) {
+    float radius_limit, __global const float *depth, int use_occlusion,
+    float focal_z, float tolerance) {
     int pixel = (int)get_global_id(0);
     int x = pixel % width, y = pixel / width;
     float3 near_sum = (float3)(0.0f), far_sum = (float3)(0.0f);
@@ -114,6 +115,11 @@ __kernel void depth_layers(__global const float *highlights, __global const floa
         int sx = x - dx, sy = y - dy;
         if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
         int source = sy * width + sx;
+        if (use_occlusion) {
+            float source_z = depth[source], dest_z = depth[pixel];
+            if (dest_z > focal_z && dest_z < source_z &&
+                source_z - dest_z > tolerance) continue;
+        }
         float signed_radius = coc[source];
         if (!isfinite(signed_radius) || signed_radius == 0.0f || radius_limit == 0.0f) continue;
         float radius = fmin(fabs(signed_radius), radius_limit);
@@ -563,10 +569,17 @@ std::vector<float> OpenClBackend::CircleOfConfusion(const std::vector<float>& de
 
 DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels,
     const std::vector<float>& coc, int width, int height,
-    const DepthBokehSettings& settings, TransferStats* stats) {
+    const DepthBokehSettings& settings, TransferStats* stats,
+    const std::vector<float>* depth, const Camera* camera) {
     if (stats) *stats = {};
     if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height != pixels.size() ||
         coc.size() != pixels.size()) throw std::invalid_argument("Invalid image or guide dimensions");
+    if ((depth == nullptr) != (camera == nullptr) || (depth && depth->size() != pixels.size()))
+        throw std::invalid_argument("Invalid depth occlusion inputs");
+    if (camera) { Defocus validated(*camera); }
+    if (depth && (!std::isfinite(settings.depth_tolerance_m) || settings.depth_tolerance_m < 0 ||
+        !std::isfinite(settings.depth_tolerance_m / camera->meters_per_unit)))
+        throw std::invalid_argument("Invalid depth tolerance");
     const float range = settings.high - settings.low;
     if (!std::isfinite(settings.low) || !std::isfinite(settings.high) ||
         !std::isfinite(range) || range <= 0 || !std::isfinite(settings.gain) ||
@@ -602,7 +615,7 @@ DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels
     auto& api = *impl_;
     std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
     cl_int error = 0;
-    cl_mem input = nullptr, guide = nullptr, weights = nullptr, positions = nullptr;
+    cl_mem input = nullptr, guide = nullptr, weights = nullptr, positions = nullptr, z_buffer = nullptr;
     cl_mem highlights = nullptr, near_buffer = nullptr, far_buffer = nullptr;
     try {
         auto create = [&](cl_mem& buffer, cl_mem_flags flags, size_t bytes) {
@@ -611,6 +624,7 @@ DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels
         };
         create(input, CL_MEM_READ_ONLY, rgb_bytes);
         create(guide, CL_MEM_READ_ONLY, coc_bytes);
+        if (depth) create(z_buffer, CL_MEM_READ_ONLY, coc_bytes);
         create(weights, CL_MEM_READ_ONLY, bank_bytes);
         create(positions, CL_MEM_READ_ONLY, offsets_bytes);
         create(highlights, CL_MEM_READ_WRITE, rgb_bytes);
@@ -619,10 +633,11 @@ DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels
         auto start = std::chrono::steady_clock::now();
         Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, rgb_bytes, source.data(), 0, nullptr, nullptr), "upload rgb");
         Check(api.clEnqueueWriteBuffer(api.queue, guide, CL_TRUE, 0, coc_bytes, coc.data(), 0, nullptr, nullptr), "upload coc");
+        if (depth) Check(api.clEnqueueWriteBuffer(api.queue, z_buffer, CL_TRUE, 0, coc_bytes, depth->data(), 0, nullptr, nullptr), "upload z");
         Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, bank_bytes, bank_weights.data(), 0, nullptr, nullptr), "upload psf");
         Check(api.clEnqueueWriteBuffer(api.queue, positions, CL_TRUE, 0, offsets_bytes, offsets.data(), 0, nullptr, nullptr), "upload offsets");
         auto end = std::chrono::steady_clock::now();
-        if (stats) { stats->uploaded_bytes = rgb_bytes + coc_bytes + bank_bytes + offsets_bytes;
+        if (stats) { stats->uploaded_bytes = rgb_bytes + coc_bytes + bank_bytes + offsets_bytes + (depth ? coc_bytes : 0);
             stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
         const float r = settings.color_space == LinearRgbSpace::ACEScg ? 0.2722287168f : 0.2126f;
         const float g = settings.color_space == LinearRgbSpace::ACEScg ? 0.6740817658f : 0.7152f;
@@ -641,6 +656,14 @@ DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels
         const int shape[] = {width, height, half, grid};
         for (cl_uint i = 0; i < 4; ++i) Check(api.clSetKernelArg(api.depth_kernel, i+6, sizeof(int), &shape[i]), "arg depth shape");
         Check(api.clSetKernelArg(api.depth_kernel, 10, sizeof(float), &settings.aperture.radius), "arg radius limit");
+        const cl_mem z_arg = depth ? z_buffer : guide;
+        const int use_occlusion = depth ? 1 : 0;
+        const float focal_z = depth ? static_cast<float>(camera->focal_length_mm / 1000 / camera->meters_per_unit) : 0;
+        const float tolerance = depth ? settings.depth_tolerance_m / static_cast<float>(camera->meters_per_unit) : 0;
+        Check(api.clSetKernelArg(api.depth_kernel, 11, sizeof(z_arg), &z_arg), "arg z");
+        Check(api.clSetKernelArg(api.depth_kernel, 12, sizeof(use_occlusion), &use_occlusion), "arg occlusion");
+        Check(api.clSetKernelArg(api.depth_kernel, 13, sizeof(focal_z), &focal_z), "arg focal z");
+        Check(api.clSetKernelArg(api.depth_kernel, 14, sizeof(tolerance), &tolerance), "arg tolerance");
         Check(api.clEnqueueNDRangeKernel(api.queue, api.depth_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "depth kernel");
         start = std::chrono::steady_clock::now();
         Check(api.clEnqueueReadBuffer(api.queue, near_buffer, CL_TRUE, 0, rgb_bytes, near_data.data(), 0, nullptr, nullptr), "read near");
@@ -649,11 +672,11 @@ DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels
         if (stats) { stats->downloaded_bytes = 2 * rgb_bytes;
             stats->download_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
     } catch (...) {
-        for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, guide, input})
+        for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, z_buffer, guide, input})
             if (buffer) api.clReleaseMemObject(buffer);
         throw;
     }
-    for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, guide, input})
+    for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, z_buffer, guide, input})
         api.clReleaseMemObject(buffer);
     DepthBokehLayers layers;
     layers.near.reserve(pixels.size()); layers.far.reserve(pixels.size());

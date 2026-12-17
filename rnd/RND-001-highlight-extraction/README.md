@@ -67,7 +67,7 @@ CPU-эталон доступен через `circle_of_confusion_cpu`. Диаг
 
 ## RND-006 · Боке по карте глубины
 
-Порт P3-12: `core/gpu/OpenClBackend::RenderDepthBokeh(rgb, coc, width, height, settings, stats)` возвращает два RGB-слоя для готовой знаковой карты CoC. Блики, дробная интерполяция радиуса и накопление near/far выполняются на GPU; CPU готовит нормализованные PSF. На вход передаются RGB, CoC и банк PSF, обратно — только два итоговых слоя. Тест сравнивает результат с C++ `RenderDepthBokeh` при cat-eye 0 и 0,8, дробном CoC, обоих знаках и signed HDR. Расчёт CoC по Z и Z-окклюзия для C++ GPU пока не подключены.
+Порт P3-12: `core/gpu/OpenClBackend::RenderDepthBokeh(rgb, coc, width, height, settings, stats, depth, camera)` возвращает два RGB-слоя для готовой знаковой карты CoC. Блики, дробная интерполяция радиуса и накопление near/far выполняются на GPU; CPU готовит нормализованные PSF. Необязательные `depth` и `camera` включают Z-окклюзию по правилам C++ `RenderDepthComposite`, включая `depth_tolerance_m`; оба указателя передаются вместе. На вход передаются RGB, CoC, при окклюзии Z, и банк PSF; обратно — только два итоговых слоя. Тест сравнивает результат с C++ `RenderDepthBokeh` при cat-eye 0 и 0,8, дробном CoC, обоих знаках и signed HDR; результат с окклюзией сверяется с C++ `RenderDepthComposite` при двух порогах. Следующий шаг — связать GPU CoC и финальный композит так, чтобы промежуточные CoC и слои не возвращались на CPU.
 
 ```python
 from opencl_backend import OpenCLHighlights
