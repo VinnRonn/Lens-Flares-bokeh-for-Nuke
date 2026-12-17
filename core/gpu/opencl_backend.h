@@ -2,6 +2,7 @@
 #define OPTICALFX_CORE_GPU_OPENCL_BACKEND_H
 
 #include <cstddef>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -32,6 +33,7 @@ private:
     struct Impl;
     Impl* impl_ = nullptr;
     std::string device_name_;
+    std::mutex dispatch_mutex_;
 };
 
 }  // namespace opticalfx::gpu

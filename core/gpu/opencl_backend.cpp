@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -135,7 +136,8 @@ struct OpenClBackend::Impl {
         Check(error, "clCreateContext");
         queue = clCreateCommandQueue(context, device, 0, &error);
         Check(error, "clCreateCommandQueue");
-        program = clCreateProgramWithSource(context, 1, &kKernel, nullptr, &error);
+        const char* kernel_source = kKernel;
+        program = clCreateProgramWithSource(context, 1, &kernel_source, nullptr, &error);
         Check(error, "clCreateProgramWithSource");
         error = clBuildProgram(program, 1, &device, "-cl-std=CL1.2", nullptr, nullptr);
         if (error != CL_SUCCESS) {
@@ -161,12 +163,13 @@ struct OpenClBackend::Impl {
 };
 
 OpenClBackend::OpenClBackend() {
-    // Keep ownership even when initialization throws so partial OpenCL objects are freed.
-    impl_ = new Impl();
+    // Keep ownership even when querying the device name throws.
+    std::unique_ptr<Impl> impl(new Impl());
     char name[256] = {};
-    Check(impl_->clGetDeviceInfo(impl_->device, CL_DEVICE_NAME, sizeof(name), name, nullptr),
+    Check(impl->clGetDeviceInfo(impl->device, CL_DEVICE_NAME, sizeof(name), name, nullptr),
           "clGetDeviceInfo");
     device_name_ = name;
+    impl_ = impl.release();
 }
 
 OpenClBackend::~OpenClBackend() { delete impl_; }
@@ -175,12 +178,12 @@ std::vector<HighlightResult> OpenClBackend::ExtractHighlights(
     const std::vector<Vec3>& pixels, float low, float high, float gain,
     LinearRgbSpace space, TransferStats* stats) {
     if (stats) *stats = {};
-    if (pixels.empty()) return {};
     const float width = high - low;
     if (!std::isfinite(low) || !std::isfinite(high) || !std::isfinite(width) ||
         width <= 0 || !std::isfinite(gain) || gain < 0 ||
         (space != LinearRgbSpace::ACEScg && space != LinearRgbSpace::Rec709))
         throw std::invalid_argument("Invalid highlight parameters");
+    if (pixels.empty()) return {};
     for (const Vec3& p : pixels)
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Expected finite RGB");
@@ -193,6 +196,8 @@ std::vector<HighlightResult> OpenClBackend::ExtractHighlights(
     const size_t rgb_bytes = source.size() * sizeof(float);
     const size_t mask_bytes = mask.size() * sizeof(float);
     auto& api = *impl_;
+    // Kernel arguments and the command queue are shared by calls on this backend.
+    std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
     cl_int error = 0;
     cl_mem input = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, rgb_bytes, nullptr, &error);
     Check(error, "clCreateBuffer(input)");

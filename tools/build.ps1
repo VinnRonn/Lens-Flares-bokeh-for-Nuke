@@ -20,7 +20,8 @@
 param(
     [switch] $NoTest,
     [switch] $VerboseBuild,
-    [switch] $OpenCL
+    [switch] $OpenCL,
+    [string] $OpenCLHeadersPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -68,7 +69,15 @@ $env:PATH = $tools.NinjaDir + ";" + $env:PATH
 
 Write-Host ("Building the OpticalFX OFX probe in " + $repoRoot)
 $openClFlag = "-DOPTICALFX_ENABLE_OPENCL:BOOL=$($OpenCL.IsPresent.ToString().ToUpperInvariant())"
-& $tools.Cmake --preset ninja-release $openClFlag
+$configureArguments = @('--preset', 'ninja-release', $openClFlag)
+if ($OpenCLHeadersPath) {
+    $headersPath = (Resolve-Path -LiteralPath $OpenCLHeadersPath).Path.Replace('\', '/')
+    if (-not (Test-Path -LiteralPath (Join-Path $headersPath 'CL/cl.h'))) {
+        throw "OpenCL headers not found at $headersPath/CL/cl.h"
+    }
+    $configureArguments += "-DFETCHCONTENT_SOURCE_DIR_OPENCL_HEADERS:PATH=$headersPath"
+}
+& $tools.Cmake @configureArguments
 if ($LASTEXITCODE -ne 0) { throw "CMake configure failed with exit code $LASTEXITCODE" }
 
 $buildArguments = @("--build", "--preset", "ninja-release")
