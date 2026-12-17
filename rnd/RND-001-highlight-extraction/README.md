@@ -37,7 +37,7 @@
 
 CPU-эталон `render_bokeh_cpu` повторяет геометрию и граничные условия. Тесты сверяют ядро PSF, суммарную энергию точечного блика, ориентацию диафрагмы, HDR-кадр и число передач между GPU и CPU.
 
-Порт P3-12: `core/gpu/OpenClBackend::RenderBokeh` строит фиксированную PSF через `RasterizePsf`, загружает RGB и PSF, выделяет блики и сворачивает их в OpenCL без чтения промежуточного кадра. На CPU возвращается только итоговый RGB. Проверен кадр 7×5 с обрезкой у края, HDR и отрицательными каналами против C++ CPU-эталона; cat-eye и боке по глубине ещё не перенесены в этот backend.
+Порт P3-12: `core/gpu/OpenClBackend::RenderBokeh` строит фиксированную PSF через `RasterizePsf`, загружает RGB и PSF, выделяет блики и сворачивает их в OpenCL без чтения промежуточного кадра. На CPU возвращается только итоговый RGB. Проверен кадр 7×5 с обрезкой у края, HDR и отрицательными каналами против C++ CPU-эталона. Cat-eye и слои боке по глубине описаны ниже.
 
 ## RND-004 · Cat-eye
 
@@ -47,11 +47,15 @@ GPU растеризует и нормализует PSF по сетке 5×5. �
 
 Порт P3-4 в `core/bokeh/cat_eye.h` предоставляет `BuildCatEyeBank(aperture, cat_eye)` и `SampleCatEyePsf(bank, frame_width, frame_height, source_x, source_y)`. Координаты источника заданы в полном кадре; при размере оси в один пиксель берётся оптический центр. Для `cat_eye=0` банк содержит одну PSF, иначе 5×5. C++ тест сравнивает три положения с NumPy-эталоном и проверяет нормировку по всему кадру.
 
+Порт P3-12: `OpenClBackend::RenderBokeh(..., stats, cat_eye)` принимает силу cat-eye в последнем аргументе (по умолчанию 0). CPU строит нормализованный банк PSF 5×5; GPU выделяет блики и сворачивает их с билинейной интерполяцией весов по координате источника. Промежуточный RGB остаётся на GPU. Тест сравнивает с `RenderFixedBokeh` кадры 9×7 и 1×7, включая углы, центр, края и signed HDR, и проверяет объём передач.
+
 [Замеры cat-eye на RTX 3050 в ACEScg](benchmark-cat-eye-rtx3050.json).
 
 ## RND-005 · Радиус дефокуса по глубине
 
 P3-5 C++ port: `core/camera/defocus.h` provides `Camera`, `Defocus::Radius`, and `RadiusMap`. Depth is linear camera-space Z in `meters_per_unit`; `frame_width_px` refers to the full frame. Negative radius is near and positive radius is far. NaN and depths at or before focal length yield zero. C++ accepts `focus_distance_m=+inf` as the analytical thin-lens limit (the Python reference accepts only finite focus). `core/tests/defocus_test.cpp` checks finite-focus NumPy values to 2e-5 px, infinite focus, depth units, and clipping. `powershell -ExecutionPolicy Bypass -File tools\build.ps1`: 3/3 CTest passed.
+
+P3-12 C++ GPU diagnostic: `OpenClBackend::CircleOfConfusion(depth, camera, stats)` computes the same signed CoC map on OpenCL after camera validation. It uploads Z and downloads CoC once each. The real-GPU test checks finite and infinite focus, near/far depths, clipping, `+inf` and NaN against `Defocus::RadiusMap` to 2e-5 px. The depth composite GPU chain is still pending.
 
 `OpenCLHighlights.circle_of_confusion(depth, focal_length_mm=50, focus_distance_m=3, f_stop=2.8, sensor_width_mm=36)` возвращает знаковый радиус PSF в пикселях. Вход — двумерная карта линейного Z вдоль оптической оси. По умолчанию одна единица глубины равна одному метру. Для сантиметров задайте `meters_per_unit=0.01`. Для кропа или тайла укажите ширину полного изображения через `frame_width_px`. Модель предполагает квадратные пиксели.
 
@@ -62,6 +66,8 @@ CPU-эталон доступен через `circle_of_confusion_cpu`. Диаг
 [Замеры прохода Z → CoC на RTX 3050](benchmark-defocus-rtx3050.json).
 
 ## RND-006 · Боке по карте глубины
+
+Порт P3-12: `core/gpu/OpenClBackend::RenderDepthBokeh(rgb, coc, width, height, settings, stats)` возвращает два RGB-слоя для готовой знаковой карты CoC. Блики, дробная интерполяция радиуса и накопление near/far выполняются на GPU; CPU готовит нормализованные PSF. На вход передаются RGB, CoC и банк PSF, обратно — только два итоговых слоя. Тест сравнивает результат с C++ `RenderDepthBokeh` при cat-eye 0 и 0,8, дробном CoC, обоих знаках и signed HDR. Расчёт CoC по Z и Z-окклюзия для C++ GPU пока не подключены.
 
 ```python
 from opencl_backend import OpenCLHighlights
@@ -88,6 +94,7 @@ GPU получает RGB и одну карту, затем возвращает
 задают форму апертуры, cat-eye, пороги выделения, gain и допуск глубины в метрах.
 CPU-тест сверяет дробный радиус и cat-eye с NumPy, разделение near/far,
 сохранение энергии и отсечение на границе Z.
+При нулевом максимальном радиусе `RenderDepthComposite` сохраняет исходный RGB, включая отрицательные HDR-каналы.
 
 ```python
 with OpenCLHighlights() as renderer:

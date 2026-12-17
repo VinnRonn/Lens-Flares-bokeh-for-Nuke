@@ -8,6 +8,8 @@
 
 #include "color/highlights.h"
 #include "bokeh/psf.h"
+#include "bokeh/depth_bokeh.h"
+#include "camera/defocus.h"
 #include "lens/lens.h"
 
 namespace opticalfx::gpu {
@@ -32,7 +34,12 @@ public:
         float low, float high, float gain, LinearRgbSpace space, TransferStats* stats = nullptr);
     std::vector<Vec3> RenderBokeh(const std::vector<Vec3>& pixels, int width, int height,
         const Aperture& aperture, float low, float high, float gain,
-        LinearRgbSpace space, TransferStats* stats = nullptr);
+        LinearRgbSpace space, TransferStats* stats = nullptr, float cat_eye = 0);
+    DepthBokehLayers RenderDepthBokeh(const std::vector<Vec3>& pixels,
+        const std::vector<float>& coc, int width, int height,
+        const DepthBokehSettings& settings, TransferStats* stats = nullptr);
+    std::vector<float> CircleOfConfusion(const std::vector<float>& depth,
+        const Camera& camera, TransferStats* stats = nullptr);
     std::vector<Vec3> ApplyChromatic(const std::vector<Vec3>& pixels, int width, int height,
         const ChromaticAberration& model, TransferStats* stats = nullptr);
 

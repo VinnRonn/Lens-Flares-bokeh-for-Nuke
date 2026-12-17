@@ -1,4 +1,5 @@
 #include "gpu/opencl_backend.h"
+#include "bokeh/cat_eye.h"
 
 #define CL_TARGET_OPENCL_VERSION 120
 #include <CL/cl.h>
@@ -14,6 +15,12 @@
 
 #if defined(_WIN32)
 #include <windows.h>
+#ifdef near
+#undef near
+#endif
+#ifdef far
+#undef far
+#endif
 #else
 #include <dlfcn.h>
 #endif
@@ -51,6 +58,91 @@ __kernel void convolve_bokeh(__global const float *source, __global const float 
         }
     }
     vstore3(sum, (size_t)pixel, output);
+}
+__kernel void convolve_cat_eye(__global const float *source, __global const float *bank,
+    __global float *output, int width, int height, int radius) {
+    int pixel = (int)get_global_id(0);
+    int x = pixel % width, y = pixel / width;
+    int side = 2 * radius + 1, area = side * side;
+    float3 sum = (float3)(0.0f);
+    for (int dy = -radius; dy <= radius; ++dy) {
+        int sy = y - dy;
+        if (sy < 0 || sy >= height) continue;
+        float gy = height == 1 ? 2.0f : (float)sy * (4.0f / (height - 1));
+        int iy = min((int)gy, 3);
+        float ty = gy - iy;
+        for (int dx = -radius; dx <= radius; ++dx) {
+            int sx = x - dx;
+            if (sx < 0 || sx >= width) continue;
+            float gx = width == 1 ? 2.0f : (float)sx * (4.0f / (width - 1));
+            int ix = min((int)gx, 3);
+            float tx = gx - ix;
+            int offset = (dy + radius) * side + dx + radius;
+            float tl = bank[(iy * 5 + ix) * area + offset];
+            float tr = bank[(iy * 5 + ix + 1) * area + offset];
+            float bl = bank[((iy + 1) * 5 + ix) * area + offset];
+            float br = bank[((iy + 1) * 5 + ix + 1) * area + offset];
+            float weight = (tl + tx * (tr - tl)) + ty *
+                ((bl + tx * (br - bl)) - (tl + tx * (tr - tl)));
+            sum += vload3((size_t)(sy * width + sx), source) * weight;
+        }
+    }
+    vstore3(sum, (size_t)pixel, output);
+}
+__kernel void circle_of_confusion(__global const float *depth, __global float *coc,
+    float focal_z, float focus_z, float scale, float infinity_coefficient,
+    float limit, int infinite_focus) {
+    size_t pixel = get_global_id(0);
+    float z = depth[pixel];
+    float radius = 0.0f;
+    if (isinf(z) && z > 0.0f) radius = infinite_focus ? 0.0f : fmin(scale, limit);
+    else if (isfinite(z) && z > focal_z) {
+        radius = infinite_focus ? -infinity_coefficient / z :
+            scale * ((z - focus_z) / z);
+        radius = clamp(radius, -limit, limit);
+    }
+    coc[pixel] = radius;
+}
+__kernel void depth_layers(__global const float *highlights, __global const float *coc,
+    __global const float *bank, __global const int *offsets, __global float *near_layer,
+    __global float *far_layer, int width, int height, int max_radius, int grid,
+    float radius_limit) {
+    int pixel = (int)get_global_id(0);
+    int x = pixel % width, y = pixel / width;
+    float3 near_sum = (float3)(0.0f), far_sum = (float3)(0.0f);
+    for (int dy = -max_radius; dy <= max_radius; ++dy) for (int dx = -max_radius; dx <= max_radius; ++dx) {
+        int sx = x - dx, sy = y - dy;
+        if (sx < 0 || sx >= width || sy < 0 || sy >= height) continue;
+        int source = sy * width + sx;
+        float signed_radius = coc[source];
+        if (!isfinite(signed_radius) || signed_radius == 0.0f || radius_limit == 0.0f) continue;
+        float radius = fmin(fabs(signed_radius), radius_limit);
+        int lower = (int)floor(radius), upper = min(lower + 1, max_radius);
+        float fraction = radius - lower;
+        float gx = width == 1 ? 0.5f * (grid - 1) : (float)sx * ((float)(grid - 1) / (width - 1));
+        float gy = height == 1 ? 0.5f * (grid - 1) : (float)sy * ((float)(grid - 1) / (height - 1));
+        int ix = grid == 1 ? 0 : min((int)gx, grid - 2);
+        int iy = grid == 1 ? 0 : min((int)gy, grid - 2);
+        float tx = gx - ix, ty = gy - iy;
+        float weights[2];
+        for (int k = 0; k < 2; ++k) {
+            int r = k == 0 ? lower : upper;
+            if (abs(dx) > r || abs(dy) > r) { weights[k] = 0.0f; continue; }
+            int side = 2 * r + 1, area = side * side;
+            int pos = (dy + r) * side + dx + r;
+            int base = offsets[r] + (iy * grid + ix) * area + pos;
+            float tl = bank[base], tr = grid == 1 ? tl : bank[base + area];
+            float bl = grid == 1 ? tl : bank[base + grid * area];
+            float br = grid == 1 ? tl : bank[base + (grid + 1) * area];
+            float top = tl + tx * (tr - tl), bottom = bl + tx * (br - bl);
+            weights[k] = top + ty * (bottom - top);
+        }
+        float3 value = vload3((size_t)source, highlights) *
+            (weights[0] + fraction * (weights[1] - weights[0]));
+        if (signed_radius < 0.0f) near_sum += value; else far_sum += value;
+    }
+    vstore3(near_sum, (size_t)pixel, near_layer);
+    vstore3(far_sum, (size_t)pixel, far_layer);
 }
 __kernel void chromatic_blur(__global const float *source, __global const float *psf,
     __global float *blurred, int width, int height, int4 offsets, int4 radii) {
@@ -128,6 +220,9 @@ struct OpenClBackend::Impl {
     cl_program program = nullptr;
     cl_kernel kernel = nullptr;
     cl_kernel bokeh_kernel = nullptr;
+    cl_kernel cat_eye_kernel = nullptr;
+    cl_kernel depth_kernel = nullptr;
+    cl_kernel coc_kernel = nullptr;
     cl_kernel chromatic_blur_kernel = nullptr;
     cl_kernel chromatic_scale_kernel = nullptr;
     cl_device_id device = nullptr;
@@ -212,6 +307,12 @@ struct OpenClBackend::Impl {
         Check(error, "clCreateKernel");
         bokeh_kernel = clCreateKernel(program, "convolve_bokeh", &error);
         Check(error, "clCreateKernel(convolve_bokeh)");
+        cat_eye_kernel = clCreateKernel(program, "convolve_cat_eye", &error);
+        Check(error, "clCreateKernel(convolve_cat_eye)");
+        depth_kernel = clCreateKernel(program, "depth_layers", &error);
+        Check(error, "clCreateKernel(depth_layers)");
+        coc_kernel = clCreateKernel(program, "circle_of_confusion", &error);
+        Check(error, "clCreateKernel(circle_of_confusion)");
         chromatic_blur_kernel = clCreateKernel(program, "chromatic_blur", &error);
         Check(error, "clCreateKernel(chromatic_blur)");
         chromatic_scale_kernel = clCreateKernel(program, "chromatic_scale", &error);
@@ -219,6 +320,9 @@ struct OpenClBackend::Impl {
     }
 
     void Cleanup() {
+        if (depth_kernel) clReleaseKernel(depth_kernel);
+        if (coc_kernel) clReleaseKernel(coc_kernel);
+        if (cat_eye_kernel) clReleaseKernel(cat_eye_kernel);
         if (chromatic_scale_kernel) clReleaseKernel(chromatic_scale_kernel);
         if (chromatic_blur_kernel) clReleaseKernel(chromatic_blur_kernel);
         if (bokeh_kernel) clReleaseKernel(bokeh_kernel);
@@ -316,7 +420,7 @@ std::vector<HighlightResult> OpenClBackend::ExtractHighlights(
 
 std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
     int width, int height, const Aperture& aperture, float low, float high,
-    float gain, LinearRgbSpace space, TransferStats* stats) {
+    float gain, LinearRgbSpace space, TransferStats* stats, float cat_eye) {
     if (stats) *stats = {};
     if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height != pixels.size())
         throw std::invalid_argument("Invalid image dimensions");
@@ -328,7 +432,12 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
     for (const Vec3& p : pixels)
         if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
             throw std::invalid_argument("Expected finite RGB");
-    const Psf psf = RasterizePsf(aperture);
+    const CatEyeBank bank = BuildCatEyeBank(aperture, cat_eye);
+    const Psf& psf = bank.psfs.front();
+    std::vector<float> psf_weights;
+    psf_weights.reserve(bank.psfs.size() * psf.weights.size());
+    for (const Psf& entry : bank.psfs)
+        psf_weights.insert(psf_weights.end(), entry.weights.begin(), entry.weights.end());
     if (pixels.size() > std::numeric_limits<size_t>::max() / (3 * sizeof(float)))
         throw std::overflow_error("Image too large");
     std::vector<float> source;
@@ -336,7 +445,7 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
     for (const auto& p : pixels) { source.push_back(p.x); source.push_back(p.y); source.push_back(p.z); }
     std::vector<float> output(source.size());
     const size_t rgb_bytes = source.size() * sizeof(float);
-    const size_t psf_bytes = psf.weights.size() * sizeof(float);
+    const size_t psf_bytes = psf_weights.size() * sizeof(float);
     auto& api = *impl_;
     std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
     cl_int error = 0;
@@ -352,7 +461,7 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
         Check(error, "clCreateBuffer(output)");
         auto start = std::chrono::steady_clock::now();
         Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, rgb_bytes, source.data(), 0, nullptr, nullptr), "upload rgb");
-        Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, psf_bytes, psf.weights.data(), 0, nullptr, nullptr), "upload psf");
+        Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, psf_bytes, psf_weights.data(), 0, nullptr, nullptr), "upload psf");
         auto end = std::chrono::steady_clock::now();
         if (stats) { stats->uploaded_bytes = rgb_bytes + psf_bytes; stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
         const float r = space == LinearRgbSpace::ACEScg ? 0.2722287168f : 0.2126f;
@@ -367,12 +476,13 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
         Check(api.clSetKernelArg(api.kernel, 9, sizeof(write_mask), &write_mask), "arg write mask");
         const size_t global = pixels.size();
         Check(api.clEnqueueNDRangeKernel(api.queue, api.kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "extract kernel");
-        Check(api.clSetKernelArg(api.bokeh_kernel, 0, sizeof(highlights), &highlights), "arg highlights");
-        Check(api.clSetKernelArg(api.bokeh_kernel, 1, sizeof(weights), &weights), "arg psf");
-        Check(api.clSetKernelArg(api.bokeh_kernel, 2, sizeof(result), &result), "arg output");
+        cl_kernel convolution = cat_eye == 0 ? api.bokeh_kernel : api.cat_eye_kernel;
+        Check(api.clSetKernelArg(convolution, 0, sizeof(highlights), &highlights), "arg highlights");
+        Check(api.clSetKernelArg(convolution, 1, sizeof(weights), &weights), "arg psf");
+        Check(api.clSetKernelArg(convolution, 2, sizeof(result), &result), "arg output");
         const int shape[] = {width, height, psf.half_size};
-        for (cl_uint i = 0; i < 3; ++i) Check(api.clSetKernelArg(api.bokeh_kernel, i+3, sizeof(int), &shape[i]), "arg shape");
-        Check(api.clEnqueueNDRangeKernel(api.queue, api.bokeh_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "bokeh kernel");
+        for (cl_uint i = 0; i < 3; ++i) Check(api.clSetKernelArg(convolution, i+3, sizeof(int), &shape[i]), "arg shape");
+        Check(api.clEnqueueNDRangeKernel(api.queue, convolution, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "bokeh kernel");
         start = std::chrono::steady_clock::now();
         Check(api.clEnqueueReadBuffer(api.queue, result, CL_TRUE, 0, rgb_bytes, output.data(), 0, nullptr, nullptr), "read bokeh");
         end = std::chrono::steady_clock::now();
@@ -393,6 +503,165 @@ std::vector<Vec3> OpenClBackend::RenderBokeh(const std::vector<Vec3>& pixels,
     for (size_t i = 0; i < pixels.size(); ++i)
         image.push_back({output[3*i], output[3*i+1], output[3*i+2]});
     return image;
+}
+
+std::vector<float> OpenClBackend::CircleOfConfusion(const std::vector<float>& depth,
+    const Camera& camera, TransferStats* stats) {
+    if (stats) *stats = {};
+    Defocus validated(camera);
+    if (depth.empty()) throw std::invalid_argument("Empty depth map");
+    const bool infinite_focus = std::isinf(camera.focus_distance_m);
+    const double focal_m = camera.focal_length_mm / 1000.0;
+    const double focal_z = focal_m / camera.meters_per_unit;
+    const double pupil = (camera.focal_length_mm / camera.f_stop) *
+        (0.5 * camera.frame_width_px / camera.sensor_width_mm);
+    const float args[] = {
+        static_cast<float>(focal_z),
+        static_cast<float>(camera.focus_distance_m / camera.meters_per_unit),
+        infinite_focus ? 0.0f : static_cast<float>(pupil * focal_m /
+            (camera.focus_distance_m - focal_m)),
+        static_cast<float>(pupil * focal_z), camera.max_radius_px
+    };
+    const int infinite_flag = infinite_focus ? 1 : 0;
+    const size_t bytes = depth.size() * sizeof(float);
+    std::vector<float> output(depth.size());
+    auto& api = *impl_;
+    std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
+    cl_int error = 0;
+    cl_mem input = nullptr, result = nullptr;
+    try {
+        input = api.clCreateBuffer(api.context, CL_MEM_READ_ONLY, bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(depth)");
+        result = api.clCreateBuffer(api.context, CL_MEM_WRITE_ONLY, bytes, nullptr, &error);
+        Check(error, "clCreateBuffer(coc)");
+        auto start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, bytes, depth.data(), 0, nullptr, nullptr), "upload depth");
+        auto end = std::chrono::steady_clock::now();
+        if (stats) { stats->uploaded_bytes = bytes;
+            stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+        Check(api.clSetKernelArg(api.coc_kernel, 0, sizeof(input), &input), "arg depth");
+        Check(api.clSetKernelArg(api.coc_kernel, 1, sizeof(result), &result), "arg coc");
+        for (cl_uint i = 0; i < 5; ++i)
+            Check(api.clSetKernelArg(api.coc_kernel, i+2, sizeof(float), &args[i]), "arg camera");
+        Check(api.clSetKernelArg(api.coc_kernel, 7, sizeof(int), &infinite_flag), "arg focus mode");
+        const size_t global = depth.size();
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.coc_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "coc kernel");
+        start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueReadBuffer(api.queue, result, CL_TRUE, 0, bytes, output.data(), 0, nullptr, nullptr), "download coc");
+        end = std::chrono::steady_clock::now();
+        if (stats) { stats->downloaded_bytes = bytes;
+            stats->download_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+    } catch (...) {
+        if (result) api.clReleaseMemObject(result);
+        if (input) api.clReleaseMemObject(input);
+        throw;
+    }
+    api.clReleaseMemObject(result);
+    api.clReleaseMemObject(input);
+    return output;
+}
+
+DepthBokehLayers OpenClBackend::RenderDepthBokeh(const std::vector<Vec3>& pixels,
+    const std::vector<float>& coc, int width, int height,
+    const DepthBokehSettings& settings, TransferStats* stats) {
+    if (stats) *stats = {};
+    if (width <= 0 || height <= 0 || static_cast<size_t>(width) * height != pixels.size() ||
+        coc.size() != pixels.size()) throw std::invalid_argument("Invalid image or guide dimensions");
+    const float range = settings.high - settings.low;
+    if (!std::isfinite(settings.low) || !std::isfinite(settings.high) ||
+        !std::isfinite(range) || range <= 0 || !std::isfinite(settings.gain) ||
+        settings.gain < 0 || (settings.color_space != LinearRgbSpace::ACEScg &&
+        settings.color_space != LinearRgbSpace::Rec709))
+        throw std::invalid_argument("Invalid highlight parameters");
+    for (const Vec3& p : pixels)
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z))
+            throw std::invalid_argument("Expected finite RGB");
+    if (!std::isfinite(settings.aperture.radius) || settings.aperture.radius < 0 ||
+        settings.aperture.radius > 16)
+        throw std::invalid_argument("Invalid aperture radius");
+    const int half = static_cast<int>(std::ceil(settings.aperture.radius));
+    std::vector<int> offsets;
+    std::vector<float> bank_weights;
+    int grid = 1;
+    for (int radius = 0; radius <= half; ++radius) {
+        Aperture aperture = settings.aperture;
+        aperture.radius = static_cast<float>(radius);
+        const CatEyeBank bank = BuildCatEyeBank(aperture, settings.cat_eye);
+        grid = bank.grid_size;
+        offsets.push_back(static_cast<int>(bank_weights.size()));
+        for (const Psf& psf : bank.psfs)
+            bank_weights.insert(bank_weights.end(), psf.weights.begin(), psf.weights.end());
+    }
+    std::vector<float> source, near_data(pixels.size() * 3), far_data(pixels.size() * 3);
+    source.reserve(pixels.size() * 3);
+    for (const Vec3& p : pixels) { source.push_back(p.x); source.push_back(p.y); source.push_back(p.z); }
+    const size_t rgb_bytes = source.size() * sizeof(float);
+    const size_t coc_bytes = coc.size() * sizeof(float);
+    const size_t bank_bytes = bank_weights.size() * sizeof(float);
+    const size_t offsets_bytes = offsets.size() * sizeof(int);
+    auto& api = *impl_;
+    std::lock_guard<std::mutex> dispatch_lock(dispatch_mutex_);
+    cl_int error = 0;
+    cl_mem input = nullptr, guide = nullptr, weights = nullptr, positions = nullptr;
+    cl_mem highlights = nullptr, near_buffer = nullptr, far_buffer = nullptr;
+    try {
+        auto create = [&](cl_mem& buffer, cl_mem_flags flags, size_t bytes) {
+            buffer = api.clCreateBuffer(api.context, flags, bytes, nullptr, &error);
+            Check(error, "clCreateBuffer(depth)");
+        };
+        create(input, CL_MEM_READ_ONLY, rgb_bytes);
+        create(guide, CL_MEM_READ_ONLY, coc_bytes);
+        create(weights, CL_MEM_READ_ONLY, bank_bytes);
+        create(positions, CL_MEM_READ_ONLY, offsets_bytes);
+        create(highlights, CL_MEM_READ_WRITE, rgb_bytes);
+        create(near_buffer, CL_MEM_WRITE_ONLY, rgb_bytes);
+        create(far_buffer, CL_MEM_WRITE_ONLY, rgb_bytes);
+        auto start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueWriteBuffer(api.queue, input, CL_TRUE, 0, rgb_bytes, source.data(), 0, nullptr, nullptr), "upload rgb");
+        Check(api.clEnqueueWriteBuffer(api.queue, guide, CL_TRUE, 0, coc_bytes, coc.data(), 0, nullptr, nullptr), "upload coc");
+        Check(api.clEnqueueWriteBuffer(api.queue, weights, CL_TRUE, 0, bank_bytes, bank_weights.data(), 0, nullptr, nullptr), "upload psf");
+        Check(api.clEnqueueWriteBuffer(api.queue, positions, CL_TRUE, 0, offsets_bytes, offsets.data(), 0, nullptr, nullptr), "upload offsets");
+        auto end = std::chrono::steady_clock::now();
+        if (stats) { stats->uploaded_bytes = rgb_bytes + coc_bytes + bank_bytes + offsets_bytes;
+            stats->upload_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+        const float r = settings.color_space == LinearRgbSpace::ACEScg ? 0.2722287168f : 0.2126f;
+        const float g = settings.color_space == LinearRgbSpace::ACEScg ? 0.6740817658f : 0.7152f;
+        const float b = settings.color_space == LinearRgbSpace::ACEScg ? 0.0536895174f : 0.0722f;
+        const float args[] = {settings.low, range, settings.gain, r, g, b};
+        const cl_int write_mask = 0;
+        Check(api.clSetKernelArg(api.kernel, 0, sizeof(input), &input), "arg source");
+        Check(api.clSetKernelArg(api.kernel, 1, sizeof(near_buffer), &near_buffer), "arg unused mask");
+        Check(api.clSetKernelArg(api.kernel, 2, sizeof(highlights), &highlights), "arg highlights");
+        for (cl_uint i = 0; i < 6; ++i) Check(api.clSetKernelArg(api.kernel, i+3, sizeof(float), &args[i]), "arg scalar");
+        Check(api.clSetKernelArg(api.kernel, 9, sizeof(write_mask), &write_mask), "arg write mask");
+        const size_t global = pixels.size();
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "extract kernel");
+        const cl_mem buffers[] = {highlights, guide, weights, positions, near_buffer, far_buffer};
+        for (cl_uint i = 0; i < 6; ++i) Check(api.clSetKernelArg(api.depth_kernel, i, sizeof(cl_mem), &buffers[i]), "arg depth buffer");
+        const int shape[] = {width, height, half, grid};
+        for (cl_uint i = 0; i < 4; ++i) Check(api.clSetKernelArg(api.depth_kernel, i+6, sizeof(int), &shape[i]), "arg depth shape");
+        Check(api.clSetKernelArg(api.depth_kernel, 10, sizeof(float), &settings.aperture.radius), "arg radius limit");
+        Check(api.clEnqueueNDRangeKernel(api.queue, api.depth_kernel, 1, nullptr, &global, nullptr, 0, nullptr, nullptr), "depth kernel");
+        start = std::chrono::steady_clock::now();
+        Check(api.clEnqueueReadBuffer(api.queue, near_buffer, CL_TRUE, 0, rgb_bytes, near_data.data(), 0, nullptr, nullptr), "read near");
+        Check(api.clEnqueueReadBuffer(api.queue, far_buffer, CL_TRUE, 0, rgb_bytes, far_data.data(), 0, nullptr, nullptr), "read far");
+        end = std::chrono::steady_clock::now();
+        if (stats) { stats->downloaded_bytes = 2 * rgb_bytes;
+            stats->download_ms = std::chrono::duration<double, std::milli>(end-start).count(); }
+    } catch (...) {
+        for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, guide, input})
+            if (buffer) api.clReleaseMemObject(buffer);
+        throw;
+    }
+    for (cl_mem buffer : {far_buffer, near_buffer, highlights, positions, weights, guide, input})
+        api.clReleaseMemObject(buffer);
+    DepthBokehLayers layers;
+    layers.near.reserve(pixels.size()); layers.far.reserve(pixels.size());
+    for (size_t i = 0; i < pixels.size(); ++i) {
+        layers.near.push_back({near_data[3*i], near_data[3*i+1], near_data[3*i+2]});
+        layers.far.push_back({far_data[3*i], far_data[3*i+1], far_data[3*i+2]});
+    }
+    return layers;
 }
 
 std::vector<Vec3> OpenClBackend::ApplyChromatic(const std::vector<Vec3>& pixels,

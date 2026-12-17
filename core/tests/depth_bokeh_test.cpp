@@ -77,5 +77,21 @@ TEST(DepthBokeh, OcclusionAndToleranceMatchPrototypeRules) {
     const auto tolerated = RenderDepthComposite(rgb, depth, width, height, camera, settings);
     EXPECT_NEAR(tolerated[5 * width + 11].x, open[5 * width + 11].x, 1e-6);
 }
+
+TEST(DepthBokeh, ZeroApertureRadiusPreservesSignedHdrSource) {
+    const std::vector<Vec3> rgb = {{4, -2, 8}, {0, 0, 0}, {3, 1, -1}};
+    const std::vector<float> depth(rgb.size(), 7);
+    DepthBokehSettings settings;
+    settings.aperture.radius = 0;
+    settings.low = -1;
+    settings.high = 0;
+    const auto output = RenderDepthComposite(rgb, depth, 3, 1, Camera{}, settings);
+    ASSERT_EQ(output.size(), rgb.size());
+    for (size_t i = 0; i < rgb.size(); ++i) {
+        EXPECT_FLOAT_EQ(output[i].x, rgb[i].x);
+        EXPECT_FLOAT_EQ(output[i].y, rgb[i].y);
+        EXPECT_FLOAT_EQ(output[i].z, rgb[i].z);
+    }
+}
 } // namespace
 } // namespace opticalfx

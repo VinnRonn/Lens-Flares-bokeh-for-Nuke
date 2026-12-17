@@ -93,7 +93,8 @@ std::vector<Vec3> RenderDepthComposite(const std::vector<Vec3>& rgb,
                               settings.depth_tolerance_m / static_cast<float>(camera.meters_per_unit));
     std::vector<Vec3> result(rgb.size());
     for (size_t i = 0; i < rgb.size(); ++i) {
-        const Vec3 moved = coc[i] != 0 ? highlights[i] : Vec3{};
+        const Vec3 moved = settings.aperture.radius > 0 && std::isfinite(coc[i]) && coc[i] != 0 ?
+            highlights[i] : Vec3{};
         result[i] = rgb[i] + (layers.near[i] + layers.far[i] - moved) * settings.gain;
     }
     return result;
